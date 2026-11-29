@@ -27,6 +27,7 @@ Commands (run in this order):
   train      Tasks 2+3: surrogate + classifier -> <models>, <results>, <figures>
   lstm       second surrogate (LSTM) compared with the trees (needs PyTorch)
   france     surrogate on 46 years of Agri4Cast weather for France -> <results>/france_*.csv
+  calendar   risk calendar with the high-loss limit as a share of the dose -> <results>/risk_by_*_share_of_dose.csv
   check      score the FROZEN models on runs they were not trained on -> <results>/new_runs_check.json
   whatif     spray-day comparison from a weather file (uses the trained surrogate in <models>)
   design     run files for new simulations (spray date, dose, substance); nothing is uploaded
@@ -55,8 +56,9 @@ DATASET_ARGS = {
                "results": "results", "figures": "figures"},
     "whatif": {"models": "models"},
     "check": {"features": "features", "models": "models", "results": "results"},
+    "calendar": {"features": "features", "results": "results"},
 }
-TEST_ONLY_REFUSED = ("train", "lstm", "design", "france")     # commands a test-only data set must never run
+TEST_ONLY_REFUSED = ("train", "lstm", "design", "france", "calendar")     # commands a test-only data set must never run
 DS = " (default: from --dataset)"
 
 
@@ -167,6 +169,10 @@ def build_parser() -> argparse.ArgumentParser:
     ck.add_argument("--features", default=None, help="feature table of the new runs" + DS)
     ck.add_argument("--models", default=None, help="frozen model folder" + DS)
     ck.add_argument("--results", default=None, help="where the result files go" + DS)
+
+    ca = sub.add_parser("calendar", help="risk calendar with the high-loss limit as a share of the dose (trains nothing)")
+    ca.add_argument("--features", default=None, help="feature table" + DS)
+    ca.add_argument("--results", default=None, help="where the two tables go" + DS)
 
     r = sub.add_parser("run", help="analyse one run folder")
     r.add_argument("folder")
@@ -361,6 +367,13 @@ def main(argv=None) -> int:
             pr = lambda d: "n/a" if d.get("precision") is None or d.get("recall") is None else f"{100 * d['precision']:.0f}/{100 * d['recall']:.0f} %"  # noqa: E731
             print(f"{'alarm at ' + pct + ' % of dose, right/found':40s}{pr(v):>10s}{pr(e):>20s}   ({v['high_loss_days']} high-loss days)")
         print(f"details: {Path(a.results) / 'new_runs_check.json'}, {Path(a.results) / 'new_runs_check_by_year.csv'}")
+    elif a.cmd == "calendar":
+        from .models import RISK_FILES, write_risk_tables
+        tables = write_risk_tables(a.features, a.results)
+        grid = tables["by_rain_and_time"]
+        print(f"limits: {sorted(grid['limit_pct'].unique())} % of the dose | sprayed: {sorted(grid['sprayed'].unique())} | "
+              f"rain days: {int(grid[(grid['limit_pct'] == grid['limit_pct'].min()) & (grid['sprayed'] == 'all')]['rain_days'].sum()):,}")
+        print("written: " + ", ".join(str(Path(a.results) / f) for f in RISK_FILES.values()))
     elif a.cmd == "run":
         from .report import analyze_run
         analyze_run(a.folder, a.out)

@@ -155,6 +155,39 @@ def test_season_means_and_short_scenario_name(tmp_path):
     assert ad.scenario_short(None, tmp_path / "autumn") == "Scenario 'autumn'"
 
 
+def risk_table() -> pd.DataFrame:
+    """A small risk table in the file format: two limits, all sprayings and spring, every class."""
+    rows = []
+    for limit, shift in ((0.1, 0), (0.5, -30)):
+        for sprayed, extra in (("all", 0), ("spring (Feb-Apr)", -10)):
+            for i, time in enumerate(ad.RISK_TIME):
+                for j, rain in enumerate(ad.RISK_RAIN):
+                    days = 150 if (time, rain) == ("later", "50+") else 1000          # one cell with too few rain days
+                    chance = max(0, min(100, 25 * j - 15 * i + shift + extra))
+                    rows.append({"limit_pct": limit, "sprayed": sprayed, "since_spraying": time, "rain_today_mm": rain,
+                                 "rain_days": days, "high_loss_days": days * chance // 100})
+    return pd.DataFrame(rows)
+
+
+def test_risk_grid_and_rule_of_thumb():
+    t = risk_table()
+    assert ad.sprayed_options(t) == {"All sprayings": "all", "Spring (Feb-Apr)": "spring (Feb-Apr)"}
+    assert list(ad.sprayed_options(t.assign(sprayed=["autumn (Oct-Nov)", "all", "spring (Feb-Apr)"] * (len(t) // 3)))) == [
+        "All sprayings", "Spring (Feb-Apr)", "Autumn (Oct-Nov)"]
+    g = ad.risk_grid(t, 0.1, "all")
+    assert len(g) == 36 and list(dict.fromkeys(g["time"]))[0] == "Week 1" and list(dict.fromkeys(g["rain"]))[-1] == "50+ mm"
+    assert ad.risk_chance(g, "week 1", "20-30") == 75 and ad.risk_chance(g, "week 2", "20-30") == 60
+    assert g.loc[(g.since_spraying == "week 1") & (g.rain_today_mm == "20-30"), "label"].item() == "75%"
+    few = g[(g.since_spraying == "later") & (g.rain_today_mm == "50+")].iloc[0]
+    assert few["label"] == "too few" and few["chance"] != few["chance"]              # fewer than 200 rain days: not shown
+    assert ad.risk_chance(g, "later", "50+") is None and ad.risk_chance(g, "week 9", "50+") is None
+    # week 1: 0, 25, 50, 75 ...; week 2: 0, 10, 35, 60 ... -> both reach 50 % from the class 20-30 mm
+    assert ad.rule_of_thumb(g) == 20
+    assert ad.rule_of_thumb(ad.risk_grid(t, 0.5, "spring (Feb-Apr)")) == 50          # stricter limit: only the heaviest rain
+    assert ad.rule_of_thumb(g, level=101) is None
+    assert ad.risk_grid(t, 0.2, "all").empty and ad.risk_grid(t, 0.1, "autumn (Oct-Nov)").empty
+
+
 # --------------------------------------------------------------------------- #
 # The app itself (in-process, no browser)
 # --------------------------------------------------------------------------- #
@@ -185,7 +218,7 @@ needs_models = pytest.mark.skipif(not (ROOT / "models/meta.json").exists(), reas
 def test_app_with_repo_files(monkeypatch):
     at = run_app(ROOT, monkeypatch)
     assert not at.exception, [e.value for e in at.exception]
-    assert [t.label for t in at.tabs] == ["Pick a spray day", "Is the copy right?", "Spring or autumn?",
+    assert [t.label for t in at.tabs] == ["Pick a spray day", "Risk calendar", "Is the copy right?", "Spring or autumn?",
                                          "45 years of weather", "About"]
     body = texts(at)
     assert "Project task: 4, the spray-day advisor." in body        # every tab names its project task
@@ -199,14 +232,14 @@ def test_app_with_repo_files(monkeypatch):
         limit = {s.key: s for s in at.select_slider if s.key}
         limit["limit_advisor"].set_value(0.5).run()
         assert not at.exception
-        assert at.session_state["limit_quality"] == 0.5
+        assert at.session_state["limit_quality"] == 0.5 and at.session_state["limit_risk"] == 0.5
         assert "a day is flagged from 12.0 g/ha lost in one day" in texts(at)
         after = {m.label: m.value for m in at.metric}
         if "High-loss days in the test" in cards:
             assert after["High-loss days in the test"] != cards["High-loss days in the test"]
             assert after["Pesticide loss"] == cards["Pesticide loss"]         # amounts do not depend on the limit
         {s.key: s for s in at.select_slider if s.key}["limit_quality"].set_value(0.1).run()
-        assert at.session_state["limit_advisor"] == 0.1
+        assert at.session_state["limit_advisor"] == 0.1 and at.session_state["limit_risk"] == 0.1
     # change inputs and run again
     at.slider[0].set_value(8.0).run()
     assert not at.exception
@@ -272,6 +305,32 @@ def test_dose_box_follows_the_meta_file(tmp_path, monkeypatch, doses, value, dis
         assert f"You spray {1000 * value:,.0f} g/ha" in body
     else:
         assert (box.min, box.max) == (doses[0], doses[-1])
+
+
+@needs_models
+def test_risk_calendar_tab(monkeypatch):
+    """The risk calendar shows PRZM's own counts for the chosen limit and spray season."""
+    res = ROOT / ad.model_set(ROOT)["results"]
+    if not (res / "risk_by_rain_and_time_share_of_dose.csv").is_file():
+        pytest.skip("no risk table in this checkout")
+    table = pd.read_csv(res / "risk_by_rain_and_time_share_of_dose.csv")
+    at = run_app(ROOT, monkeypatch)
+    assert not at.exception, [e.value for e in at.exception]
+    body = texts(at)
+    assert "How much rain after spraying is dangerous?" in body and "Rule of thumb:" in body
+    cards = {m.label: m.value for m in at.metric}
+    want = ad.risk_chance(ad.risk_grid(table, 0.1, "all"), "week 1", "20-30")
+    assert cards["Rain of 20-30 mm in week 1"] == f"{want:.0f}%"
+    seasons = next((r for r in at.radio if r.label == "Field sprayed in"), None)
+    if seasons is not None:                           # the varied models know spring and autumn spraying
+        assert seasons.options[0] == "All sprayings"
+        seasons.set_value(seasons.options[-1]).run()
+        assert not at.exception
+        other = ad.risk_chance(ad.risk_grid(table, 0.1, ad.sprayed_options(table)[seasons.options[-1]]), "week 1", "20-30")
+        assert {m.label: m.value for m in at.metric}["Rain of 20-30 mm in week 1"] == f"{other:.0f}%"
+    {s.key: s for s in at.select_slider if s.key}["limit_risk"].set_value(0.5).run()        # the limit moves in all tabs
+    assert not at.exception
+    assert at.session_state["limit_advisor"] == 0.5 and at.session_state["limit_quality"] == 0.5
 
 
 @needs_models

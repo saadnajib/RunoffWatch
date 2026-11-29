@@ -206,6 +206,56 @@ def season_means(by_date: pd.DataFrame) -> dict:
     return out
 
 
+# --------------------------------------------------------------------------- #
+# Risk calendar
+# --------------------------------------------------------------------------- #
+RISK_RAIN = ["1-5", "5-10", "10-20", "20-30", "30-50", "50+"]                           # rain on the day, mm
+RISK_TIME = ["week 1", "week 2", "weeks 3-4", "weeks 5-8", "weeks 9-16", "later"]      # since the last spraying
+RISK_MIN_DAYS = 200           # a chance from fewer rain days than this is not shown
+
+
+def sprayed_options(table: pd.DataFrame) -> dict[str, str]:
+    """Names for the spray-season choice -> value in the column `sprayed`: all sprayings first, then spring, autumn."""
+    have = [str(v) for v in dict.fromkeys(table["sprayed"])]
+    order = sorted(have, key=lambda v: (v != "all", not v.startswith("spring"), v))
+    return {"All sprayings" if v == "all" else v[:1].upper() + v[1:]: v for v in order}
+
+
+def risk_grid(table: pd.DataFrame, limit_pct, sprayed: str = "all", min_days: int = RISK_MIN_DAYS) -> pd.DataFrame:
+    """The risk calendar for one limit and one spray season: one row per (time since spraying, rain class).
+
+    Columns: time, rain (labels for the chart), rain_days, high_loss_days, chance (percent; NaN when
+    the cell has fewer than `min_days` rain days) and label ('78%', or 'too few'). Empty if nothing matches.
+    """
+    t = table[(table["limit_pct"].astype(float).round(6) == round(float(limit_pct), 6)) & (table["sprayed"] == sprayed)]
+    t = t[t["since_spraying"].isin(RISK_TIME) & t["rain_today_mm"].isin(RISK_RAIN)].copy()
+    if t.empty:
+        return pd.DataFrame(columns=["time", "rain", "rain_days", "high_loss_days", "chance", "label"])
+    t["chance"] = (100.0 * t["high_loss_days"] / t["rain_days"]).where(t["rain_days"] >= min_days)
+    t["label"] = [f"{c:.0f}%" if c == c else "too few" for c in t["chance"]]
+    t["time"] = t["since_spraying"].map(lambda v: v[:1].upper() + v[1:])
+    t["rain"] = t["rain_today_mm"].map(lambda v: f"{v} mm")
+    order = {v: i for i, v in enumerate(RISK_TIME)}, {v: i for i, v in enumerate(RISK_RAIN)}
+    t = t.sort_values(["since_spraying", "rain_today_mm"], key=lambda col: col.map(order[0] if col.name == "since_spraying" else order[1]))
+    return t[["time", "rain", "since_spraying", "rain_today_mm", "rain_days", "high_loss_days", "chance", "label"]].reset_index(drop=True)
+
+
+def risk_chance(grid: pd.DataFrame, time: str, rain: str) -> float | None:
+    """The chance (percent) in one cell of `risk_grid`, or None if the cell is missing or has too few days."""
+    cell = grid[(grid["since_spraying"] == time) & (grid["rain_today_mm"] == rain)]
+    return number(cell["chance"].iloc[0]) if len(cell) else None
+
+
+def rule_of_thumb(grid: pd.DataFrame, weeks=("week 1", "week 2"), level: float = 50.0) -> int | None:
+    """The smallest rain amount (mm) from which a rain day in the first two weeks is more likely than not a
+    high-loss day: the lower end of the first rain class whose chance reaches `level` in all `weeks`."""
+    for rain in RISK_RAIN:
+        chances = [risk_chance(grid, w, rain) for w in weeks]
+        if all(c is not None and c >= level for c in chances):
+            return int(rain.split("-")[0].rstrip("+"))
+    return None
+
+
 def rank_labels(ranks) -> list[str]:
     """Ranks as text, ties marked: [1, 1, 3, NA] -> ['1 (tie)', '1 (tie)', '3', 'not ranked']."""
     ranks = pd.Series(ranks)

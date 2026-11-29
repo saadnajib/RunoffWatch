@@ -366,6 +366,8 @@ def train_all(features_path: str | Path = "data/processed/features.parquet", mod
     calendar = risk_calendar(t[t["pest_clean"]])
     calendar["by_month"].to_csv(results / "risk_calendar_month.csv")
     calendar["by_rain_and_weeks"].to_csv(results / "risk_by_rain_and_weeks_since_spraying.csv")
+    for key, table in risk_by_share_of_dose(t[t["pest_clean"]]).items():      # the same with the limit as a share of the dose
+        table.to_csv(results / RISK_FILES[key], index=False)
     by_spray = loss_by_spray_date(t[t["pest_clean"]])
     by_spray.to_csv(results / "loss_by_spray_date.csv")
     after = loss_after_spraying(t[t["pest_clean"]])
@@ -728,6 +730,62 @@ def risk_calendar(clean: pd.DataFrame) -> dict[str, pd.DataFrame]:
     table = (100 * grid["mean"]).where(grid["size"] >= 200).unstack().round(2)
     table.index.name, table.columns.name = "since_spraying", "rain_today_mm"
     return {"by_month": by_month, "by_rain_and_weeks": table}
+
+
+RISK_RAIN_CLASSES = ([1, 5, 10, 20, 30, 50, 1000], ["1-5", "5-10", "10-20", "20-30", "30-50", "50+"])
+RISK_TIME_CLASSES = ([0, 7, 14, 28, 56, 112, 366], ["week 1", "week 2", "weeks 3-4", "weeks 5-8", "weeks 9-16", "later"])
+RISK_FILES = {"by_rain_and_time": "risk_by_rain_and_time_share_of_dose.csv", "by_month": "risk_by_month_share_of_dose.csv"}
+
+
+def risk_by_share_of_dose(clean: pd.DataFrame, limits_pct=SHARE_OF_DOSE_LIMITS_PCT) -> dict[str, pd.DataFrame]:
+    """The risk calendar with a high-loss day defined as a share of the dose (PRZM's own results).
+
+    How often is a rain day a high-loss day? Counted for each limit in `limits_pct`, for all
+    sprayings together and for each spray season, in two ways:
+
+        by_rain_and_time  rain on the day (mm) x time since the last spraying
+        by_month          month of the year
+
+    clean: rain-day rows with trusted pesticide results. Long tables with the columns limit_pct,
+    sprayed, the class columns, rain_days, high_loss_days and chance_pct (100 x high-loss days /
+    rain days; the app hides cells with few rain days).
+    """
+    share = 100.0 * clean["loss_gha"].to_numpy(dtype=float) / (1000.0 * _rate(clean))      # percent of the dose
+    season = np.asarray(spray_window(clean["app_doy"])).astype(str) if "app_doy" in clean.columns else np.full(len(clean), "all")
+    base = pd.DataFrame({
+        "since_spraying": pd.cut(clean["days_since_app"].to_numpy(dtype=float), RISK_TIME_CLASSES[0], right=False,
+                                 labels=RISK_TIME_CLASSES[1]),
+        "rain_today_mm": pd.cut(clean["rain_mm"].to_numpy(dtype=float), RISK_RAIN_CLASSES[0], right=False,
+                                labels=RISK_RAIN_CLASSES[1]),
+        "month": pd.DatetimeIndex(clean["date"]).month.to_numpy(),
+    })
+    groups = [("all", np.ones(len(clean), dtype=bool))] + [(w, season == w) for w in sorted(set(season) - {"all", "other"})]
+    out = {"by_rain_and_time": [], "by_month": []}
+    for pct in limits_pct:
+        high = pd.Series(share >= pct, name="high")
+        for name, rows in groups:
+            for key, by in (("by_rain_and_time", ["since_spraying", "rain_today_mm"]), ("by_month", ["month"])):
+                g = high[rows].groupby([base.loc[rows, c] for c in by], observed=False).agg(["size", "sum"])
+                t = g.rename(columns={"size": "rain_days", "sum": "high_loss_days"}).reset_index()
+                t["chance_pct"] = (100.0 * t["high_loss_days"] / t["rain_days"].where(t["rain_days"] > 0)).round(3)
+                t.insert(0, "sprayed", name)
+                t.insert(0, "limit_pct", float(pct))
+                out[key].append(t)
+    return {k: pd.concat(v, ignore_index=True).astype({"rain_days": int, "high_loss_days": int}) for k, v in out.items()}
+
+
+def write_risk_tables(features_path: str | Path, results: str | Path) -> dict[str, pd.DataFrame]:
+    """Compute `risk_by_share_of_dose` from a feature table and write the two files to `results`. Trains nothing."""
+    import pyarrow.parquet as pq
+
+    have = set(pq.read_schema(features_path).names)
+    cols = [c for c in ("date", "rain_mm", "days_since_app", "loss_gha", "app_rate_kgha", "app_doy", "pest_clean") if c in have]
+    t = pq.read_table(features_path, columns=cols).to_pandas()
+    tables = risk_by_share_of_dose(t[t["pest_clean"]])
+    results = Path(results); results.mkdir(parents=True, exist_ok=True)
+    for key, table in tables.items():
+        table.to_csv(results / RISK_FILES[key], index=False)
+    return tables
 
 
 # --------------------------------------------------------------------------- #

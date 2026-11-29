@@ -5,9 +5,9 @@ Start from the repository root with:
 
     streamlit run app.py
 
-Five tabs, each answering one question: which spray day loses least (the advisor), is the copy of
-PRZM right, spring or autumn spraying, 45 years of French weather, and about/limits. Each tab
-starts with the answer; the detail is in fold-out boxes. A "high-loss day" is a day that loses at
+Six tabs, each answering one question: which spray day loses least (the advisor), how much rain
+after spraying is dangerous (the risk calendar), is the copy of PRZM right, spring or autumn
+spraying, 45 years of French weather, and about/limits. Each tab starts with the answer; the detail is in fold-out boxes. A "high-loss day" is a day that loses at
 least a chosen share of the dose (not a fixed amount in g/ha). The app reads the models in `models/`
 and the result files in `docs/results/` (and `docs/figures/`) at run time; a missing or half-written
 result file shows a short "not available yet" note. The simulation data itself is not needed. The
@@ -32,8 +32,9 @@ st.set_page_config(page_title="RunoffWatch", layout="wide")
 SET = ad.model_set()
 EXAMPLE_FIRST_DAY = "2026-03-06"     # with the example weather: candidates before, during and after a storm
 NOT_YET = "Not available yet: {what} is missing or being rewritten. Reload the page later."
-TABS = ["Pick a spray day", "Is the copy right?", "Spring or autumn?", "45 years of weather", "About"]
-LIMIT_KEYS = ("limit_advisor", "limit_quality")      # the same high-loss limit, shown in two tabs
+TAB_ADVISOR, TAB_RISK, TAB_QUALITY, TAB_SEASON, TAB_FRANCE, TAB_ABOUT = TABS = [
+    "Pick a spray day", "Risk calendar", "Is the copy right?", "Spring or autumn?", "45 years of weather", "About"]
+LIMIT_KEYS = ("limit_advisor", "limit_risk", "limit_quality")      # the same high-loss limit, shown in three tabs
 
 
 # --------------------------------------------------------------------------- #
@@ -79,9 +80,9 @@ def colors() -> dict:
         dark = False
     if dark:
         return {"cat": ["#338ced", "#e76624", "#00a888", "#d28e05"], "muted": "#6b6b6b",
-                "seq": ["#0f4a96", "#cce3fd"], "line": "#e6e6e6"}
+                "seq": ["#0f4a96", "#cce3fd"], "line": "#e6e6e6", "ink_high": "#1a1a1a", "ink_low": "#e6e6e6"}
     return {"cat": ["#257de0", "#f47230", "#00b894", "#f2a600"], "muted": "#b4b4b4",
-            "seq": ["#cce3fd", "#0e3d7e"], "line": "#333333"}
+            "seq": ["#cce3fd", "#0e3d7e"], "line": "#333333", "ink_high": "#ffffff", "ink_low": "#333333"}
 
 
 def show(chart):
@@ -94,18 +95,19 @@ def intro(question: str, how: str, task: str):
     st.caption(f"{how} Project task: {task}.")
 
 
-def _copy_limit(src: str, dst: str):
-    st.session_state[dst] = st.session_state[src]
+def _copy_limit(src: str):
+    for key in LIMIT_KEYS:
+        if key != src:
+            st.session_state[key] = st.session_state[src]
 
 
 def limit_picker(key: str, label: str) -> float:
-    """The high-loss limit as a share of the dose. Two tabs show it; changing one changes the other."""
-    other = next(k for k in LIMIT_KEYS if k != key)
+    """The high-loss limit as a share of the dose. Three tabs show it; changing one changes the others."""
     if st.session_state.get(key) not in SHARE_OF_DOSE_LIMITS_PCT:
-        start = st.session_state.get(other, DEFAULT_SHARE_OF_DOSE_PCT)
-        st.session_state[key] = start if start in SHARE_OF_DOSE_LIMITS_PCT else DEFAULT_SHARE_OF_DOSE_PCT
+        others = [st.session_state.get(k) for k in LIMIT_KEYS if k != key]
+        st.session_state[key] = next((v for v in others if v in SHARE_OF_DOSE_LIMITS_PCT), DEFAULT_SHARE_OF_DOSE_PCT)
     return st.select_slider(label, options=list(SHARE_OF_DOSE_LIMITS_PCT), key=key, format_func=ad.fmt_pct_small,
-                            on_change=_copy_limit, args=(key, other))
+                            on_change=_copy_limit, args=(key,))
 
 
 # --------------------------------------------------------------------------- #
@@ -340,6 +342,110 @@ def tab_advisor(models, error):
 
 
 # --------------------------------------------------------------------------- #
+# Tab 2: risk calendar
+# --------------------------------------------------------------------------- #
+def risk_heatmap(grid: pd.DataFrame):
+    """Chance that a rain day is a high-loss day: time since spraying (rows) by rain on the day (columns)."""
+    c = colors()
+    times, rains = list(dict.fromkeys(grid["time"])), list(dict.fromkeys(grid["rain"]))
+    base = alt.Chart(grid).encode(
+        x=alt.X("rain:N", sort=rains, title="Rain on the day", scale=alt.Scale(paddingInner=0.05),
+                axis=alt.Axis(labelAngle=0, orient="top", domain=False, ticks=False)),
+        y=alt.Y("time:N", sort=times, title="Time since spraying", scale=alt.Scale(paddingInner=0.08),
+                axis=alt.Axis(domain=False, ticks=False)))
+    tips = [alt.Tooltip("time:N", title="Since spraying"), alt.Tooltip("rain:N", title="Rain on the day"),
+            alt.Tooltip("label:N", title="Chance of a high-loss day"),
+            alt.Tooltip("rain_days:Q", title="Rain days counted", format=","),
+            alt.Tooltip("high_loss_days:Q", title="High-loss days among them", format=",")]
+    cells = base.mark_rect(cornerRadius=3).encode(
+        color=alt.condition("isValid(datum.chance)",
+                            alt.Color("chance:Q", title="Chance (%)", scale=alt.Scale(domain=[0, 100], range=c["seq"]),
+                                      legend=alt.Legend(orient="right", gradientLength=200)),
+                            alt.value(c["muted"])),
+        tooltip=tips)
+    text = base.mark_text(fontSize=14, fontWeight=600).encode(
+        text="label:N", tooltip=tips,
+        color=alt.condition("isValid(datum.chance) && datum.chance >= 50", alt.value(c["ink_high"]), alt.value(c["ink_low"])))
+    return (cells + text).properties(height=90 + 46 * len(times))
+
+
+def tab_risk():
+    res = SET["results"]
+    intro("How much rain after spraying is dangerous?",
+          "These are PRZM's own results for all simulated fields and years, not predictions of the copy.",
+          "2, high-loss days")
+    table = csv(res / "risk_by_rain_and_time_share_of_dose.csv",
+                required=("sprayed", "since_spraying", "rain_today_mm"), numeric=("limit_pct", "rain_days", "high_loss_days"))
+    if table is None:
+        st.info(NOT_YET.format(what="`risk_by_rain_and_time_share_of_dose.csv`"))
+        return
+    seasons = ad.sprayed_options(table)
+    left, right = st.columns(2, gap="large")
+    with left:
+        limit = limit_picker(LIMIT_KEYS[1], "A high-loss day loses at least this share of the dose")
+        st.caption(f"That is {ad.fmt_gha(ad.limit_gha(limit, 2.4))} in one day at a dose of 2.4 kg/ha.")
+    with right:
+        choice = st.radio("Field sprayed in", list(seasons), horizontal=True) if len(seasons) > 1 else next(iter(seasons))
+    grid = ad.risk_grid(table, limit, seasons[choice])
+    if grid.empty:
+        st.info(NOT_YET.format(what=f"the risk table for a limit of {ad.fmt_pct_small(limit)}"))
+        return
+
+    pct = lambda v: "n/a" if v is None else f"{v:.0f}%"  # noqa: E731
+    for col, rain in zip(st.columns(3), ("10-20", "20-30", "30-50")):
+        card(col, f"Rain of {rain} mm in week 1", pct(ad.risk_chance(grid, "week 1", rain)),
+             "Chance that such a rain day in the first week after spraying is a high-loss day.")
+    mm = ad.rule_of_thumb(grid)
+    st.markdown(f"**Rule of thumb:** in the first two weeks after spraying, a day with **{mm} mm of rain or more** is more "
+                "likely than not a high-loss day. If that much rain is expected, wait." if mm is not None else
+                "**Rule of thumb:** with this limit no rain class with enough rain days reaches a chance of 50% in both of "
+                "the first two weeks.")
+
+    st.markdown("##### Chance that a rain day is a high-loss day")
+    show(risk_heatmap(grid))
+    st.caption("Read it like a calendar: pick the row for the time since spraying and the column for the rain of the "
+               "day. A darker cell means a higher chance." if colors()["ink_high"] == "#ffffff" else
+               "Read it like a calendar: pick the row for the time since spraying and the column for the rain of the "
+               "day. A lighter cell means a higher chance.")
+    st.caption(f"Counted: {int(grid['rain_days'].sum()):,} simulated rain days of single fields; sprayings: {choice}. "
+               f"A high-loss day loses at least {ad.fmt_pct_small(limit)} of the dose. Cells with fewer than "
+               f"{ad.RISK_MIN_DAYS} rain days show \"too few\". Winter cereals and Flufenacet only.")
+
+    months = csv(res / "risk_by_month_share_of_dose.csv", required=("sprayed", "month"),
+                 numeric=("limit_pct", "month", "rain_days", "high_loss_days"))
+    with st.expander("By month of the year"):
+        if months is None:
+            st.info(NOT_YET.format(what="`risk_by_month_share_of_dose.csv`"))
+        else:
+            m = months[(months["limit_pct"].round(6) == round(float(limit), 6)) & (months["sprayed"] != "all")
+                       & (months["rain_days"] >= ad.RISK_MIN_DAYS)].copy()
+            if seasons[choice] != "all":
+                m = m[m["sprayed"] == seasons[choice]]
+            m["chance"] = 100.0 * m["high_loss_days"] / m["rain_days"]
+            m["Month"] = m["month"].map(lambda k: ad.MONTHS[int(k) - 1])
+            m["Sprayed in"] = m["sprayed"].map(lambda v: v[:1].upper() + v[1:])
+            shade = {"Spring (Feb-Apr)": colors()["cat"][0], "Autumn (Oct-Nov)": colors()["cat"][1]}
+            names = [n for n in shade if n in set(m["Sprayed in"])] or list(dict.fromkeys(m["Sprayed in"]))
+            show(alt.Chart(m, height=300).mark_bar(cornerRadiusEnd=3).encode(
+                x=alt.X("Month:N", sort=ad.MONTHS, title=None, axis=alt.Axis(labelAngle=0)),
+                xOffset=alt.XOffset("Sprayed in:N", sort=names),
+                y=alt.Y("chance:Q", title="High-loss days (% of rain days)"),
+                color=alt.Color("Sprayed in:N", sort=names, title="Field sprayed in",
+                                scale=alt.Scale(domain=names, range=[shade.get(n, colors()["cat"][2]) for n in names]),
+                                legend=alt.Legend(orient="top")),
+                tooltip=[alt.Tooltip("Month:N"), alt.Tooltip("Sprayed in:N"),
+                         alt.Tooltip("chance:Q", title="High-loss days (% of rain days)", format=".2f"),
+                         alt.Tooltip("rain_days:Q", title="Rain days counted", format=",")]))
+            st.caption("All rain days of a month together, small and large. So these shares are much lower than in the "
+                       "table above, which looks at one rain class at a time. The risk is highest in the months right "
+                       "after spraying.")
+    with st.expander("The numbers as a table"):
+        wide = grid.pivot(index="time", columns="rain", values="label").reindex(
+            index=list(dict.fromkeys(grid["time"])), columns=list(dict.fromkeys(grid["rain"])))
+        st.dataframe(wide.rename_axis("Time since spraying").reset_index(), hide_index=True)
+
+
+# --------------------------------------------------------------------------- #
 # Tab 2: is the copy right?
 # --------------------------------------------------------------------------- #
 def year_range(values, fmt) -> str | None:
@@ -382,7 +488,7 @@ def tab_quality():
         st.markdown("##### 2. Does it warn on the right days?")
         pick, note = st.columns([1, 2], gap="large")
         with pick:
-            limit = limit_picker(LIMIT_KEYS[1], "A high-loss day loses at least this share of the dose")
+            limit = limit_picker(LIMIT_KEYS[2], "A high-loss day loses at least this share of the dose")
         alarm = ad.alarm_scores(cv, limit)
         note.caption(f"That is {ad.fmt_gha(ad.limit_gha(limit, 2.4))} in one day at a dose of 2.4 kg/ha, and "
                      f"{ad.fmt_gha(ad.limit_gha(limit, 0.24))} at 0.24 kg/ha. The limit follows the dose because "
@@ -678,10 +784,11 @@ It learned from thousands of PRZM runs for real fields in France.
 #### How to use this app
 | Tab | The question it answers | What you do |
 |---|---|---|
-| {TABS[0]} | Which spray day loses the least pesticide? | Set weather, field and dose; read the green box and the bars |
-| {TABS[1]} | How close is the copy to PRZM? | Read the cards; move the high-loss limit |
-| {TABS[2]} | Does it matter when in the year you spray? | Read the cards and the bar chart |
-| {TABS[3]} | What would 45 years of real weather have done? | Choose the spray day of the scenario |
+| {TAB_ADVISOR} | Which spray day loses the least pesticide? | Set weather, field and dose; read the green box and the bars |
+| {TAB_RISK} | How much rain after spraying is dangerous? | Read the rule of thumb and the table; choose spring or autumn |
+| {TAB_QUALITY} | How close is the copy to PRZM? | Read the cards; move the high-loss limit |
+| {TAB_SEASON} | Does it matter when in the year you spray? | Read the cards and the bar chart |
+| {TAB_FRANCE} | What would 45 years of real weather have done? | Choose the spray day of the scenario |
 
 Only the first tab computes something new. The other tabs show results that were computed before.
 
@@ -689,9 +796,9 @@ Only the first tab computes something new. The other tabs show results that were
 | Task | What it does | Where in the app |
 |---|---|---|
 | 1. Data check | Find the simulations that are broken and keep only trusted ones | This tab (numbers below) |
-| 2. High-loss days | Warn of days that lose a large share of the dose, and explain them | "{TABS[1]}" (alarms), "{TABS[2]}" |
-| 3. Fast copy of PRZM | Predict daily runoff and pesticide loss | "{TABS[1]}", "{TABS[3]}" |
-| 4. Spray-day advisor | Compare candidate spray days for one field | "{TABS[0]}" |
+| 2. High-loss days | Warn of days that lose a large share of the dose, and explain them | "{TAB_RISK}", "{TAB_QUALITY}" (alarms), "{TAB_SEASON}" |
+| 3. Fast copy of PRZM | Predict daily runoff and pesticide loss | "{TAB_QUALITY}", "{TAB_FRANCE}" |
+| 4. Spray-day advisor | Compare candidate spray days for one field | "{TAB_ADVISOR}" |
 
 #### What is a high-loss day?
 A day on which the field loses at least a chosen share of the dose, {ad.fmt_pct_small(DEFAULT_SHARE_OF_DOSE_PCT)} to start with.
@@ -730,17 +837,11 @@ def main():
     st.markdown("A fast machine-learning copy of the pesticide-runoff simulator PRZM. "
                 "Each tab answers one question; start with the first.")
     models, error = get_models()
-    tabs = st.tabs(TABS)
-    with tabs[0]:
-        tab_advisor(models, error)
-    with tabs[1]:
-        tab_quality()
-    with tabs[2]:
-        tab_spray_date()
-    with tabs[3]:
-        tab_france()
-    with tabs[4]:
-        tab_about(models)
+    pages = [lambda: tab_advisor(models, error), tab_risk, tab_quality, tab_spray_date, tab_france,
+             lambda: tab_about(models)]              # same order as TABS
+    for tab, page in zip(st.tabs(TABS), pages):
+        with tab:
+            page()
 
 
 main()
