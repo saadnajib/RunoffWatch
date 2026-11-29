@@ -148,7 +148,7 @@ pip install -e ".[dev,app]"
 python -m pytest -q
 ```
 
-With PyTorch installed you should see `594 passed`. Without PyTorch the LSTM tests are skipped
+With PyTorch installed you should see `603 passed`. Without PyTorch the LSTM tests are skipped
 and show as `skipped`; that is fine.
 
 **Step 5. Ask the model a question.** This compares 7 possible spray days for a made-up weather example.
@@ -170,12 +170,13 @@ streamlit run app.py
 ```
 
 (If you did step 3, the first command is already done.) Your browser opens the app. It has
-five tabs. Each tab answers one question, starts with the answer and names the project task it
+six tabs. Each tab answers one question, starts with the answer and names the project task it
 belongs to; details are in fold-out boxes.
 
 | Tab | What it does |
 |---|---|
 | Pick a spray day | Task 4, the advisor: which spray day loses the least pesticide? Set weather, field and spraying in three steps; a green box names the best and the worst day |
+| Risk calendar | Task 2: how much rain after spraying is dangerous? PRZM's own results: the chance that a rain day is a high-loss day, by rain on the day and time since spraying, and by month, for spring or autumn spraying |
 | Is the copy right? | Tasks 3 and 2: does the copy get the amounts right, does it warn on the right days, and how fast is it |
 | Spring or autumn? | Task 2: PRZM's own results; spraying in autumn loses about 5 times more of the dose than in spring, and why |
 | 45 years of weather | Task 3 put to use: the copy on 1979-2023 weather for all fields, spraying on 1 March or 15 October, side by side |
@@ -401,6 +402,7 @@ set needs about 5 GB of free disk space (measured on the delivered data); both n
 | `python -m runoffwatch france` | Runs the surrogate on the 1979-2024 Agri4Cast weather for France (needs `france_weather_1979_2024.csv` in `data/raw/france_weather/`; pass it with `--weather`). `--spray DD.MM` and `--dose` set the spray day and dose of every year (default 01.03 and 2.4 kg/ha). Add `--scenario NAME` to keep a second spraying apart, for example `france --spray 15.10 --scenario autumn` (results go to `docs/results/autumn/`) | about 8 min |
 | `python -m runoffwatch design` | Writes run files for NEW simulations (varied spray date, dose, substance) into `data/design/`. Nothing is uploaded; see [docs/NEW_RUNS_PLAN.md](docs/NEW_RUNS_PLAN.md) | about 1 min |
 | `python -m runoffwatch --dataset dosecheck check` | Scores the frozen models on runs they were not trained on; trains nothing. Results go to `docs/results/varied/dose_check/` | not measured yet |
+| `python -m runoffwatch --dataset varied calendar` | Writes the two risk-calendar tables (limit as a share of the dose) from the feature table; trains nothing. Without `--dataset` for the 1-March-only runs | under 1 min |
 
 The data set `dosecheck` is a test only: 500 extra runs with 0.6 kg/ha, a dose the models have not
 seen, made with `--dataset dosecheck rerun` (steps in docs/PROJECT_HANDOFF.md, section 8.3).
@@ -480,14 +482,14 @@ report for one single run.
 | `runoffwatch/quality.py` | Task 1: which results can be trusted (envelope rule, Isolation Forest, causes) |
 | `runoffwatch/features.py` | One row per rain day: weather, spray history and soil inputs |
 | `runoffwatch/models.py` | Surrogate (runoff x concentration), high-loss classifier, baselines, evaluation |
-| `runoffwatch/whatif.py`, `app.py` | Spray-day advisor (library and command line; high-loss limit as a share of the dose) and the five-tab Streamlit app |
+| `runoffwatch/whatif.py`, `app.py` | Spray-day advisor (library and command line; high-loss limit as a share of the dose) and the six-tab Streamlit app |
 | `runoffwatch/figures.py`, `report.py` | Figures and single-run report |
 | `models/` | Trained models (LightGBM text files, 2 MB) |
 | `docs/figures/`, `docs/results/` | Figures and result tables used in the reports |
 | `runoffwatch/lstm.py` | Second surrogate: an LSTM, compared with the trees |
 | `runoffwatch/longrun.py` | Surrogate on 45 years of Agri4Cast weather for France |
 | `runoffwatch/design.py` | Generator for new simulation runs (run files and task archives) |
-| `tests/` | 594 tests on synthetic run folders (no project data in git) |
+| `tests/` | 603 tests on synthetic run folders (no project data in git) |
 | `runoffwatch/pipeline.py`, `plots.py`, `przm_spikes.py`, `examples/` | Earlier exploration code, kept for reference |
 
 Code and documents were written with the help of an AI assistant (Claude).

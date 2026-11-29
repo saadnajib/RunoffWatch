@@ -2,13 +2,28 @@
 
 Paste this whole file into a new chat with an AI assistant so it knows the
 project. It is written to be read without any other context. State as of
-27 November 2026 (first written 17 November 2026).
+29 November 2026 (first written 17 November 2026).
 
 **How to use this with an assistant:** it cannot see the code or the data, only
 this text. When you ask for code changes, paste the relevant file from the
 repository as well. Numbers below marked "measured" come from running the code
 on the full data; do not let an assistant change them from memory.
 
+> **State on 29 Nov 2026: the risk calendar is a tab in the app.** No model
+> was retrained; the calendar is counted from PRZM's own results.
+> - **Risk calendar tab in the app** (6.14, 7.1). The first presentation
+>   promised a "risk calendar". Until now the risk tables were only in the
+>   model report, used the old fixed limit of 1 g/ha and were not in the
+>   app. Now the tab "Risk calendar" shows how often a rain day is a
+>   high-loss day, with the limit as a share of the dose. The old 1 g/ha
+>   files are kept.
+> - **New command `calendar`** (section 10):
+>   `python -m runoffwatch --dataset varied calendar` writes the two risk
+>   tables from the feature table in under a minute. It trains nothing.
+> - 603 tests pass (before: 594).
+>
+> *26 Nov 2026 (kept for context):*
+>
 > **State on 26 Nov 2026 (dose check added 27 Nov): the high-loss limit is
 > now a share of the dose, the app is simpler, 1991 is explained, the models
 > are frozen.** No model
@@ -346,7 +361,8 @@ and 92,768 high-loss days (before the warm-up rule).
   side answered that a fixed g/ha limit cannot hold across compounds. Since
   26 Nov the app uses a share of the dose instead (start value 0.1 %,
   adjustable); see 6.10. The numbers in this bullet use the fixed limit of
-  1 g/ha.
+  1 g/ha. The risk calendar with the limit as a share of the dose is in
+  6.14.
 - 52 % of the loss happens in March, i.e. in the first weeks after spraying,
   and 27 % in April (before the rule 58 % and 23 %; delivered data: 61 % in
   March).
@@ -673,6 +689,8 @@ Reading:
 rain day is a high-loss day. First week after spraying: 14 % at 10–20 mm
 rain, 92 % at 20–30 mm, almost 100 % at 30–50 mm. Weeks 5–8: 54 % at
 20–30 mm (delivered data: 13 %). Weeks 9–16: 12 %. Later: almost 0.
+These numbers use the fixed limit of 1 g/ha. The same table with the limit
+as a share of the dose, as shown in the app, is in 6.14.
 
 **Drivers (SHAP on the classifier, test years 1992 and 1996):** rain since
 spraying, curve-number runoff of today's rain, days since spraying,
@@ -1043,6 +1061,9 @@ state):
   where 1 g/ha is 0.042 % of the dose.
 - The constant `HIGH_LOSS_GHA` in `runoffwatch/features.py` and the column
   `high_loss` in the feature table.
+- The old risk tables `risk_calendar_month.csv` and
+  `risk_by_rain_and_weeks_since_spraying.csv` (kept unchanged). Since
+  29 Nov there are new risk tables with the share-of-dose limit (6.14).
 - Runoff scores and loss-amount scores (R², totals) never depended on the
   limit.
 
@@ -1249,6 +1270,75 @@ the largest error hold 65 % to 92 % of a year's squared error.
   medium rain after a dry, warm spell on a bare field. There the copy
   overestimates the loss, which is the cautious side.
 
+### 6.14 Risk calendar with the limit as a share of the dose (29 Nov 2026)
+
+**Why.** The first presentation promised a system that tells when to spray
+and when not, with a "risk calendar". The risk tables existed only in the
+model report. They used the old fixed limit of 1 g/ha, and they were not in
+the app. Now the risk calendar is a tab in the app (7.1), and it uses the
+limit as a share of the dose (6.10).
+
+**What it is.** It answers one question: how often is a rain day a
+high-loss day? It is counted from PRZM's own results (trusted simulation
+results of the varied runs, warm-up left out), not from predictions of the
+copy. A high-loss day loses at least a chosen share of the dose (0.01,
+0.02, 0.05, 0.1, 0.2 or 0.5 %; the app starts at 0.1 %). There are two
+tables, each for all sprayings together, for spring spraying (Feb–Apr) and
+for autumn spraying (Oct–Nov):
+- by rain on the day (1–5, 5–10, 10–20, 20–30, 30–50, 50+ mm) and time
+  since the last spraying (week 1, week 2, weeks 3–4, weeks 5–8,
+  weeks 9–16, later);
+- by month of the year.
+
+Counted: 20,945,272 rain days of single fields with trusted pesticide
+results (varied runs); 14,215,349 after spring spraying and 6,729,923 after
+autumn spraying.
+
+**Files** (new): `docs/results/varied/risk_by_rain_and_time_share_of_dose.csv`
+and `docs/results/varied/risk_by_month_share_of_dose.csv`; the same two for
+the 1-March-only runs in `docs/results/`. Columns: `limit_pct`, `sprayed`,
+the class columns, `rain_days`, `high_loss_days`, `chance_pct`. The old
+1 g/ha files `risk_calendar_month.csv` and
+`risk_by_rain_and_weeks_since_spraying.csv` are unchanged and still there.
+
+**Numbers at the limit 0.1 % of the dose** (chance in % that a rain day is
+a high-loss day; all sprayings; rows = time since spraying, columns = rain
+on the day):
+
+| Time since spraying | 1–5 mm | 5–10 mm | 10–20 mm | 20–30 mm | 30–50 mm | 50+ mm |
+|---|---|---|---|---|---|---|
+| Week 1 | 0 | 1 | 19 | 78 | 98 | 100 |
+| Week 2 | 0 | 0 | 16 | 81 | 96 | 99 |
+| Weeks 3–4 | 0 | 0 | 9 | 55 | 88 | 98 |
+| Weeks 5–8 | 0 | 0 | 1 | 17 | 58 | 85 |
+| Weeks 9–16 | 0 | 0 | 0 | 1 | 12 | 37 |
+| Later | 0 | 0 | 0 | 0 | 0 | 2 |
+
+Week 1 by spray season, at 0.1 %:
+- Spring: 10–20 mm 4 %, 20–30 mm 63 %, 30–50 mm 96 %.
+- Autumn: 10–20 mm 37 %, 20–30 mm 90 %, 30–50 mm 99 %.
+
+**Rule of thumb** (printed in the app): the lowest rain class whose chance
+reaches 50 % in both week 1 and week 2. At 0.1 % and at 0.05 % it is
+20 mm, for all sprayings, for spring and for autumn. At the strictest
+limit, 0.5 %, it is 50 mm for all sprayings and 30 mm for autumn; for
+spring no class with enough rain days reaches it.
+
+**How to read it.**
+- In the first two weeks after spraying, a day with 20 mm of rain or more
+  is more likely than not a high-loss day.
+- A medium rain of 10–20 mm is much more dangerous after autumn spraying
+  (37 %) than after spring spraying (4 %).
+- After about two months only heavy rain matters.
+- Cells with fewer than 200 rain days are shown as "too few".
+
+**Limits of the calendar.**
+- It is PRZM's answer for one compound (Flufenacet) and winter cereals
+  with a fixed crop calendar.
+- It counts all fields and years together, so it says nothing about one
+  particular field. The tab "Pick a spray day" does that.
+- It uses the rain of the day. To use it, someone needs a rain forecast.
+
 ---
 
 ## 7. The spray-day advisor (Task 4, prototype)
@@ -1271,19 +1361,20 @@ the largest error hold 65 % to 92 % of a year's squared error.
   (6.8). It cannot compare products. It has not been evaluated as a decision
   tool.
 
-### 7.1 The app (rewritten 25 Nov, redesigned 26 Nov 2026)
+### 7.1 The app (rewritten 25 Nov, redesigned 26 Nov, risk calendar added 29 Nov 2026)
 
 **Aim of the redesign:** each tab answers one question and starts with the
 answer. Detail is in fold-out boxes. Every tab names the project task it
-belongs to. Five tabs:
+belongs to. Six tabs (since 29 Nov; before, five):
 
 | Tab | Project task | What it shows |
 |---|---|---|
 | 1. Pick a spray day | Task 4 (advisor) | Which spray day loses the least pesticide? The only tab that computes something new. |
-| 2. Is the copy right? | Task 3 and Task 2 | Scores of the copy from the year-by-year test: amounts, warnings, speed. |
-| 3. Spring or autumn? | Task 2 (explaining) | PRZM's own results: how much of the dose is lost by spray season. |
-| 4. 45 years of weather | Task 3 put to use | The copy on 45 years of real French weather, spraying on 1 March or 15 October. |
-| 5. About | overview | What this is, how to use each tab, the four tasks, limits. Task 1 has no tab of its own. |
+| 2. Risk calendar | Task 2 (high-loss days) | How much rain after spraying is dangerous? PRZM's own results, with the limit as a share of the dose (6.14). |
+| 3. Is the copy right? | Task 3 and Task 2 | Scores of the copy from the year-by-year test: amounts, warnings, speed. |
+| 4. Spring or autumn? | Task 2 (explaining) | PRZM's own results: how much of the dose is lost by spray season. |
+| 5. 45 years of weather | Task 3 put to use | The copy on 45 years of real French weather, spraying on 1 March or 15 October. |
+| 6. About | overview | What this is, how to use each tab, the four tasks, limits. Task 1 has no tab of its own. |
 
 **What is on each tab:**
 - **Pick a spray day.** Left side, in three steps: Step 1 Weather (example
@@ -1322,6 +1413,17 @@ belongs to. Five tabs:
     best, only the amounts in g/ha.
   - Helper functions in `runoffwatch/appdata.py`: `trained_doses(meta)`,
     `default_dose(doses)`, `spray_limits(meta)` (wording updated).
+- **Risk calendar (new on 29 Nov 2026).** Question: "How much rain after
+  spraying is dangerous?" Controls: the high-loss limit slider and a choice
+  "Field sprayed in": All sprayings / Spring (Feb–Apr) / Autumn (Oct–Nov).
+  Three cards: the chance that a rain of 10–20, 20–30 and 30–50 mm in
+  week 1 is a high-loss day. The rule of thumb in one sentence. The table
+  as a heat map with the number written in every cell (rows = time since
+  spraying, columns = rain on the day). Fold-out boxes "By month of the
+  year" (bar chart, spring blue and autumn orange) and "The numbers as a
+  table". The tab shows results computed before; it computes nothing new.
+  Method and numbers: 6.14. Helper functions in `runoffwatch/appdata.py`:
+  `risk_grid`, `risk_chance`, `rule_of_thumb`, `sprayed_options`.
 - **Is the copy right?** Three blocks of cards. 1. Does it get the amounts
   right? (R² 0.99 for runoff water and 0.96 for pesticide loss; 99 % of the
   total loss found.) 2. Does it warn on the right days? (a limit picker;
@@ -1329,8 +1431,9 @@ belongs to. Five tabs:
   the test; at 0.1 %: 92 %, 92 %, 15,798.) 3. How fast is it? (0.06 s
   against about 3.4 s for PRZM, about 58 times faster.) Fold-outs: "Year by
   year", "By dose and by spray season", "How the test works". The limit
-  picker here and the one in tab 1 are the same setting: changing one
-  changes the other.
+  picker here, the one in "Pick a spray day" and the one in "Risk
+  calendar" are the same setting: changing it in one tab changes it in all
+  three.
 - **Spring or autumn?** PRZM's own results. Cards: sprayed in spring 0.08 %
   of the dose lost, sprayed in autumn 0.44 %, so autumn about 5 times more
   (means over half-months, weighted by the number of simulated seasons). A
@@ -1355,8 +1458,10 @@ belongs to. Five tabs:
    share of the dose (start value 0.1 %).
 5. Read the green box: it names the best and the worst spray day. The bar
    chart shows all candidate days.
-6. To see how far the copy can be trusted, open tab 2. To see why autumn
-   loses more, open tab 3.
+6. To see how much rain after spraying is dangerous, open tab 2, "Risk
+   calendar", and choose the spray season.
+7. To see how far the copy can be trusted, open tab 3. To see why autumn
+   loses more, open tab 4.
 
 - **Files:** `app.py` (the Streamlit page), `runoffwatch/appdata.py` (finds
   and reads the result files, formats numbers; plain Python, so it can be
@@ -1375,10 +1480,15 @@ belongs to. Five tabs:
   (`models/`, `docs/results/`, `docs/figures/`). No simulation data is
   needed. When a result file is missing or half-written, the tab shows
   "Not available yet" instead of failing; reload the page later.
-- **Checked in a browser (26 Nov 2026):** all five tabs at a width of 1400
-  pixels, and the first two tabs at 520 pixels (the columns stack under each
-  other, nothing runs off the side). Not checked on a real phone.
-  `docs/figures/app_screenshot.png` shows the redesigned first tab.
+- **Checked in a browser (26 Nov 2026, before the risk calendar tab):** all
+  five tabs at a width of 1400 pixels, and the first two tabs at 520 pixels
+  (the columns stack under each other, nothing runs off the side).
+- **Checked in a browser (29 Nov 2026):** the tab "Risk calendar" at 1400
+  pixels in light and dark mode and at 520 pixels, with all sprayings, with
+  autumn spraying and with the month chart open. No errors; the numbers in
+  the cells are readable in both modes. Not checked on a real phone.
+  `docs/figures/app_screenshot.png` shows the first tab; it was renewed on
+  29 Nov 2026.
 
 ---
 
@@ -1511,7 +1621,7 @@ cd RunoffWatch
 python -m venv .venv
 .venv\Scripts\activate          # Windows; on Mac/Linux: source .venv/bin/activate
 pip install -e ".[dev,app]"
-python -m pytest -q             # 594 passed (26 Nov, with PyTorch installed)
+python -m pytest -q             # 603 passed (29 Nov, with PyTorch installed)
 python -m runoffwatch whatif
 streamlit run app.py
 ```
@@ -1538,6 +1648,7 @@ Full pipeline from the raw data (put the ten archives in `data/raw/archives/`):
 | – | `python -m runoffwatch design` | Run files for new simulations | 1 min |
 | – | `python -m runoffwatch rerun --exe ...` (Windows only) | Runs PRZM again on every folder with inputs, with the two corrected settings; with `--variants N`, N extra copies per field with varied spray dates and dose (`--spray-windows`, `--doses`, `--seed`); `--sample N` uses only N fields, spread evenly over all fields | about 1.5 h for 6,958 folders, four at a time; `--variants 2`: about 2.6 h for 11,218 runs |
 | – | `python -m runoffwatch --dataset dosecheck check` | Scores the frozen models on runs they were not trained on; trains nothing (6.12, 8.3). Options `--features`, `--models`, `--results` | not measured yet |
+| – | `python -m runoffwatch --dataset varied calendar` | Risk calendar: writes the two risk tables with the limit as a share of the dose from the feature table; trains nothing (6.14). Without `--dataset` for the 1-March-only runs; refused for `dosecheck` | under 1 min |
 
 The `rerun` command, first as a test on 20 folders, then on all (it skips
 folders that are already done, so it can be stopped with Ctrl+C and started
@@ -1665,6 +1776,21 @@ set (not adapted) and does not use the warm-up rule.
 python -m runoffwatch check --features <table> --models models/varied --results <folder>
 ```
 
+**Risk calendar and the command `calendar` (29 Nov 2026, section 6.14):**
+- `python -m runoffwatch --dataset varied calendar` (and without
+  `--dataset` for the 1-March-only runs) computes the two risk tables from
+  the feature table in under a minute. It trains nothing. It is refused for
+  the test-only data set `dosecheck`.
+- `train` now also writes the two tables.
+- Functions in `models.py`: `risk_by_share_of_dose`, `write_risk_tables`,
+  and `RISK_FILES` (the file names).
+- Result files: `risk_by_rain_and_time_share_of_dose.csv` and
+  `risk_by_month_share_of_dose.csv` in `docs/results/varied/` and in
+  `docs/results/`. The old 1 g/ha files are kept unchanged.
+- Functions in `appdata.py` for the tab "Risk calendar": `risk_grid`,
+  `risk_chance`, `rule_of_thumb`, `sprayed_options`.
+- 603 tests pass (29 Nov 2026, with PyTorch installed; before: 594).
+
 Modules (`runoffwatch/`):
 
 | File | Purpose |
@@ -1674,10 +1800,10 @@ Modules (`runoffwatch/`):
 | `batch.py` | Unpack, inventory, quality-check all runs in parallel |
 | `quality.py` | Envelope rule, balance rule, Isolation Forest, causes of the breakdown; `warm_up_end` and the `clean_from` column of `run_quality.csv` (5.2) |
 | `features.py` | Feature table; `weather_features` is shared by training and the advisor; `run_feature_rows(..., clean_from)` drops the warm-up period |
-| `models.py` | Surrogate, classifier, baselines, split, leave-one-year-out evaluation; `load_features()` reads the feature table without a second copy; `alarm_by_share_of_dose`, `rescore_alarms` (6.10); `fingerprint`, `write_frozen`, `frozen_state`, `score_new_runs` (frozen models and `check`, 6.12) |
+| `models.py` | Surrogate, classifier, baselines, split, leave-one-year-out evaluation; `load_features()` reads the feature table without a second copy; `alarm_by_share_of_dose`, `rescore_alarms` (6.10); `fingerprint`, `write_frozen`, `frozen_state`, `score_new_runs` (frozen models and `check`, 6.12); `risk_by_share_of_dose`, `write_risk_tables`, `RISK_FILES` (risk calendar and `calendar`, 6.14) |
 | `lstm.py` | LSTM surrogate and comparison (not adapted to varied spray dates or the warm-up rule) |
-| `whatif.py`, `../app.py` | Advisor library, command line, Streamlit app (five tabs, 7.1); high-loss limit as a share of the dose (`high_loss_pct_of_dose`) |
-| `appdata.py` | Helpers for the app: finds and reads result files safely, formats numbers; since 26 Nov also small helpers for the limit text, alarm lookup, season means and short scenario names (tested in `tests/test_app.py`) |
+| `whatif.py`, `../app.py` | Advisor library, command line, Streamlit app (six tabs, 7.1); high-loss limit as a share of the dose (`high_loss_pct_of_dose`) |
+| `appdata.py` | Helpers for the app: finds and reads result files safely, formats numbers; since 26 Nov also small helpers for the limit text, alarm lookup, season means and short scenario names; since 29 Nov `risk_grid`, `risk_chance`, `rule_of_thumb`, `sprayed_options` for the risk calendar (tested in `tests/test_app.py`) |
 | `design.py` | Generator for new simulation runs |
 | `rerun.py` | Runs PRZM again on Windows with the two corrected settings (`rerun` command; `--sample N` since 26 Nov) |
 | `paths.py` | Default folders of the four data sets (`corrected`, `delivered`, `varied`, `dosecheck`) |
@@ -1758,7 +1884,9 @@ Reports in `docs/`: `DATA_REPORT.md`, `MODEL_REPORT.md`, `RELATED_WORK.md`,
    an official limit; which share is serious for which compound group is
    still open. The classifier, the alarm columns of `cv_by_year.csv`, two
    figures and the 45-year high-loss-day counts still use the fixed limit of
-   1 g/ha. Runoff and loss-amount scores do not depend on the limit.
+   1 g/ha. The risk calendar now exists with the share-of-dose limit (6.14);
+   the old 1 g/ha risk files are kept beside it. Runoff and loss-amount
+   scores do not depend on the limit.
 13. Low-dose compounds (a few g/ha) are outside the dose range of the runs
    (0.24–2.4 kg/ha). The dose box in the app is limited to the dose range the
    loaded models were trained on (7.1). A spray day outside the trained
@@ -1785,13 +1913,20 @@ Reports in `docs/`: `DATA_REPORT.md`, `MODEL_REPORT.md`, `RELATED_WORK.md`,
    overestimates the runoff of a medium rain on a bare field (1.9 times
    PRZM's on 1 Nov 1993 when that year was held out, still 1.4 times after
    training on it; 6.13).
+17. **The app is not yet a system for the farmer.** It is a prototype that
+   shows the method works. It is not a tool for farmers yet: it fetches no
+   weather forecast (the user supplies the weather table); it says what
+   PRZM would say and was not checked against field measurements; it
+   covers one pesticide and one crop; and nobody tested it with farmers or
+   advisers. The risk calendar (6.14) also needs a rain forecast to be
+   used.
 
 ---
 
 ## 13. Status and next steps
 
-State on 26 Nov 2026 (share-of-dose limit in the app and in the scores;
-app redesigned; models frozen).
+State on 29 Nov 2026 (share-of-dose limit in the app and in the scores;
+app redesigned, now with a risk calendar tab; models frozen).
 
 Done: data audit; surrogate with honest evaluation; classifier, SHAP ranking,
 risk table; advisor prototype; LSTM comparison; surrogate on 45 years of
@@ -1863,6 +1998,11 @@ decks. New since 17 Nov:
 - **Done (27 Nov): the 0.6 kg/ha dose check was run and passed** (6.12).
   It tests the dose only. The result files are in the repository and the
   per-year scores were checked: no weak year.
+- **Done (29 Nov): risk calendar tab in the app** (6.14, 7.1), with the
+  high-loss limit as a share of the dose, by rain and time since spraying
+  and by month, for all sprayings, spring and autumn. New command
+  `calendar` (section 10). The old 1 g/ha risk files are kept. 603 tests
+  pass.
 
 Next, in this order:
 1. Optional, and only in a new model folder (the saved models are frozen):
@@ -1888,7 +2028,7 @@ Next, in this order:
 6. The 45-year high-loss-day counts (6.6), the alarm columns of
    `cv_by_year.csv` and the figures `m3_high_loss_precision_recall.png` and
    `m7_scores_by_held_out_year.png` still use the fixed limit of 1 g/ha.
-7. `docs/figures/app_screenshot.png` was renewed on 26 Nov 2026; make a new
+7. `docs/figures/app_screenshot.png` was renewed on 29 Nov 2026; make a new
    one after the next change of the app.
 8. Ask the model owner in Landau (through the team member in Landau) whether
    the first crop cycle starting before the simulation is intended, and
