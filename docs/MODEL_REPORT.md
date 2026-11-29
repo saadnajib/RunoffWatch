@@ -659,6 +659,9 @@ environmental reading.
 
 ### Risk calendar
 
+**With the fixed limit of 1 g/ha** (1-March-only runs; the figures and the two files in this
+part use this old limit):
+
 ![Risk calendar](figures/m5_risk_calendar.png)
 
 52 % of the pesticide loss happens in March and 1.9 % of March rain days are high-loss days;
@@ -675,6 +678,32 @@ cases; with 10-20 mm in 14 %; with less than 10 mm never. In weeks 5-8
 the same 20-30 mm still give 54 %, and in weeks 9-16 12 %. On the delivered
 data the risk faded much faster (13 % in weeks 5-8).
 File: [`results/risk_by_rain_and_weeks_since_spraying.csv`](results/risk_by_rain_and_weeks_since_spraying.csv).
+
+**With the limit as a share of the dose (29 Nov 2026).** A fixed limit of 1 g/ha cannot hold
+across compounds, so the risk calendar was counted again with the limit as a share of the dose
+(0.01, 0.02, 0.05, 0.1, 0.2 or 0.5 %). It is counted from PRZM's own results (trusted results of
+the varied runs, warm-up left out), not from predictions of the copy: 20,945,272 rain days of
+single fields, 14,215,349 after spring spraying and 6,729,923 after autumn spraying. The table
+shows the chance in % that a rain day is a high-loss day at the limit 0.1 % of the dose, for all
+sprayings:
+
+| Time since spraying | 1-5 mm | 5-10 mm | 10-20 mm | 20-30 mm | 30-50 mm | 50+ mm |
+|---|---|---|---|---|---|---|
+| Week 1 | 0 | 1 | 19 | 78 | 98 | 100 |
+| Week 2 | 0 | 0 | 16 | 81 | 96 | 99 |
+| Weeks 3-4 | 0 | 0 | 9 | 55 | 88 | 98 |
+| Weeks 5-8 | 0 | 0 | 1 | 17 | 58 | 85 |
+| Weeks 9-16 | 0 | 0 | 0 | 1 | 12 | 37 |
+| Later | 0 | 0 | 0 | 0 | 0 | 2 |
+
+In the first two weeks after spraying a day with 20 mm of rain or more is more likely than not a
+high-loss day. A medium rain of 10-20 mm is much more dangerous in week 1 after autumn spraying
+(37 %) than after spring spraying (4 %). After about two months only heavy rain matters. The
+tables are also split by spray season (spring Feb-Apr, autumn Oct-Nov) and by month of the year.
+Files: [`results/varied/risk_by_rain_and_time_share_of_dose.csv`](results/varied/risk_by_rain_and_time_share_of_dose.csv)
+and [`results/varied/risk_by_month_share_of_dose.csv`](results/varied/risk_by_month_share_of_dose.csv)
+(the same two for the 1-March-only runs are in `results/`). The app shows these tables in the tab
+"Risk calendar", where the limit and the spray season can be chosen.
 
 ## 6. Spray-day advisor (prototype)
 

@@ -203,6 +203,8 @@ def test_train_all_writes_models_and_metrics(trained):
     assert m["seen_years"]["runoff"]["surrogate"]["r2_daily"] > 0.5
     assert m["split"]["rows"]["test"] > 0 and m["split"]["rows"]["val"] > 0
     assert (root / "results" / "risk_calendar_month.csv").exists()
+    for f in models.RISK_FILES.values():                  # the risk calendar with the limit as a share of the dose
+        assert (root / "results" / f).stat().st_size > 0
     assert trained["seconds"] < 60
 
 
@@ -981,3 +983,47 @@ def test_committed_models_match_their_fingerprints():
     for folder in folders:
         state = models.frozen_state(root / folder, manifest)
         assert state is not None and state["changed"] == [], (folder, state)
+
+
+# --------------------------------------------------------------------------- #
+# Risk calendar with the limit as a share of the dose
+# --------------------------------------------------------------------------- #
+def test_risk_by_share_of_dose_counts_by_dose_and_spray_season(tmp_path):
+    """0.1 % of the dose is 2.4 g/ha at 2.4 kg/ha and 0.24 g/ha at 0.24 kg/ha: the same loss counts differently."""
+    rows = []
+    for i in range(10):          # spring spraying (day 60), week 1, rain 10-20 mm, 2.4 kg/ha: 4 of 10 days reach 2.4 g/ha
+        rows.append(dict(date="1991-03-03", rain_mm=15.0, days_since_app=2, loss_gha=3.0 if i < 4 else 1.0,
+                         app_rate_kgha=2.4, app_doy=60, pest_clean=True))
+    for i in range(10):          # autumn spraying (day 288), week 2, rain 20-30 mm, 0.24 kg/ha: all reach 0.24 g/ha
+        rows.append(dict(date="1991-10-25", rain_mm=25.0, days_since_app=9, loss_gha=1.0,
+                         app_rate_kgha=0.24, app_doy=288, pest_clean=True))
+    rows.append(dict(date="1991-10-25", rain_mm=25.0, days_since_app=9, loss_gha=9.0, app_rate_kgha=0.24, app_doy=288,
+                     pest_clean=False))                   # not trusted: must not be counted by write_risk_tables
+    d = pd.DataFrame(rows)
+    d["date"] = pd.to_datetime(d["date"])
+    out = models.risk_by_share_of_dose(d[d["pest_clean"]], limits_pct=(0.1, 0.5))
+    g = out["by_rain_and_time"]
+    assert set(g["sprayed"]) == {"all", "spring (Feb-Apr)", "autumn (Oct-Nov)"} and set(g["limit_pct"]) == {0.1, 0.5}
+    assert len(g) == 2 * 3 * 6 * 6                        # every class is there, also the empty ones
+
+    def cell(limit, sprayed, time, rain):
+        r = g[(g.limit_pct == limit) & (g.sprayed == sprayed) & (g.since_spraying == time) & (g.rain_today_mm == rain)].iloc[0]
+        return int(r.rain_days), int(r.high_loss_days), r.chance_pct
+
+    assert cell(0.1, "all", "week 1", "10-20") == (10, 4, 40.0)
+    assert cell(0.1, "spring (Feb-Apr)", "week 1", "10-20") == (10, 4, 40.0)
+    assert cell(0.1, "autumn (Oct-Nov)", "week 2", "20-30") == (10, 10, 100.0)
+    assert cell(0.5, "autumn (Oct-Nov)", "week 2", "20-30")[:2] == (10, 0)          # 0.5 % of 0.24 kg/ha is 1.2 g/ha
+    assert cell(0.1, "autumn (Oct-Nov)", "week 1", "10-20")[:2] == (0, 0)           # an empty cell, no chance
+    assert pd.isna(cell(0.1, "autumn (Oct-Nov)", "week 1", "10-20")[2])
+    m = out["by_month"]
+    march = m[(m.limit_pct == 0.1) & (m.sprayed == "all") & (m.month == 3)].iloc[0]
+    assert (march.rain_days, march.high_loss_days, march.chance_pct) == (10, 4, 40.0)
+    # from a feature table on disk: only the trusted rows, and both files are written
+    d.to_parquet(tmp_path / "features.parquet")
+    again = models.write_risk_tables(tmp_path / "features.parquet", tmp_path / "res")
+    pd.testing.assert_frame_equal(again["by_rain_and_time"][again["by_rain_and_time"].limit_pct.isin([0.1, 0.5])]
+                                  .reset_index(drop=True), g.reset_index(drop=True))
+    for f in models.RISK_FILES.values():
+        saved = pd.read_csv(tmp_path / "res" / f)
+        assert set(saved["limit_pct"]) == set(models.SHARE_OF_DOSE_LIMITS_PCT)

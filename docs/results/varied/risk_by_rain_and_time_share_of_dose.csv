@@ -1,0 +1,649 @@
+limit_pct,sprayed,since_spraying,rain_today_mm,rain_days,high_loss_days,chance_pct
+0.01,all,week 1,1-5,278145,95,0.034
+0.01,all,week 1,5-10,94291,5649,5.991
+0.01,all,week 1,10-20,44310,24427,55.128
+0.01,all,week 1,20-30,8054,7922,98.361
+0.01,all,week 1,30-50,2641,2637,99.849
+0.01,all,week 1,50+,601,601,100.0
+0.01,all,week 2,1-5,247713,39,0.016
+0.01,all,week 2,5-10,84464,4997,5.916
+0.01,all,week 2,10-20,40139,22005,54.822
+0.01,all,week 2,20-30,6545,6374,97.387
+0.01,all,week 2,30-50,2490,2476,99.438
+0.01,all,week 2,50+,347,346,99.712
+0.01,all,weeks 3-4,1-5,576901,36,0.006
+0.01,all,weeks 3-4,5-10,202557,7537,3.721
+0.01,all,weeks 3-4,10-20,80398,35157,43.729
+0.01,all,weeks 3-4,20-30,14630,14091,96.316
+0.01,all,weeks 3-4,30-50,4555,4529,99.429
+0.01,all,weeks 3-4,50+,826,821,99.395
+0.01,all,weeks 5-8,1-5,1121408,107,0.01
+0.01,all,weeks 5-8,5-10,378155,3541,0.936
+0.01,all,weeks 5-8,10-20,171346,38970,22.743
+0.01,all,weeks 5-8,20-30,29121,24817,85.22
+0.01,all,weeks 5-8,30-50,7495,7085,94.53
+0.01,all,weeks 5-8,50+,1081,1037,95.93
+0.01,all,weeks 9-16,1-5,2368523,115,0.005
+0.01,all,weeks 9-16,5-10,775159,298,0.038
+0.01,all,weeks 9-16,10-20,376848,15192,4.031
+0.01,all,weeks 9-16,20-30,67495,26577,39.376
+0.01,all,weeks 9-16,30-50,17258,10959,63.501
+0.01,all,weeks 9-16,50+,1172,781,66.638
+0.01,all,later,1-5,9103707,0,0.0
+0.01,all,later,5-10,2947469,0,0.0
+0.01,all,later,10-20,1489211,350,0.024
+0.01,all,later,20-30,299374,4125,1.378
+0.01,all,later,30-50,86742,3497,4.031
+0.01,all,later,50+,14101,1626,11.531
+0.01,autumn (Oct-Nov),week 1,1-5,100511,94,0.094
+0.01,autumn (Oct-Nov),week 1,5-10,34811,5643,16.21
+0.01,autumn (Oct-Nov),week 1,10-20,19923,15216,76.374
+0.01,autumn (Oct-Nov),week 1,20-30,4307,4274,99.234
+0.01,autumn (Oct-Nov),week 1,30-50,1541,1541,100.0
+0.01,autumn (Oct-Nov),week 1,50+,342,342,100.0
+0.01,autumn (Oct-Nov),week 2,1-5,102287,38,0.037
+0.01,autumn (Oct-Nov),week 2,5-10,35542,4997,14.059
+0.01,autumn (Oct-Nov),week 2,10-20,19741,14318,72.529
+0.01,autumn (Oct-Nov),week 2,20-30,4149,4097,98.747
+0.01,autumn (Oct-Nov),week 2,30-50,1471,1470,99.932
+0.01,autumn (Oct-Nov),week 2,50+,280,279,99.643
+0.01,autumn (Oct-Nov),weeks 3-4,1-5,208609,36,0.017
+0.01,autumn (Oct-Nov),weeks 3-4,5-10,72418,7527,10.394
+0.01,autumn (Oct-Nov),weeks 3-4,10-20,39891,24762,62.074
+0.01,autumn (Oct-Nov),weeks 3-4,20-30,8313,8087,97.281
+0.01,autumn (Oct-Nov),weeks 3-4,30-50,2828,2808,99.293
+0.01,autumn (Oct-Nov),weeks 3-4,50+,648,643,99.228
+0.01,autumn (Oct-Nov),weeks 5-8,1-5,434682,107,0.025
+0.01,autumn (Oct-Nov),weeks 5-8,5-10,143764,3541,2.463
+0.01,autumn (Oct-Nov),weeks 5-8,10-20,69485,21125,30.402
+0.01,autumn (Oct-Nov),weeks 5-8,20-30,12520,10798,86.246
+0.01,autumn (Oct-Nov),weeks 5-8,30-50,3765,3521,93.519
+0.01,autumn (Oct-Nov),weeks 5-8,50+,812,782,96.305
+0.01,autumn (Oct-Nov),weeks 9-16,1-5,797093,115,0.014
+0.01,autumn (Oct-Nov),weeks 9-16,5-10,255172,298,0.117
+0.01,autumn (Oct-Nov),weeks 9-16,10-20,116205,5300,4.561
+0.01,autumn (Oct-Nov),weeks 9-16,20-30,17590,6159,35.014
+0.01,autumn (Oct-Nov),weeks 9-16,30-50,3767,1768,46.934
+0.01,autumn (Oct-Nov),weeks 9-16,50+,380,242,63.684
+0.01,autumn (Oct-Nov),later,1-5,2760774,0,0.0
+0.01,autumn (Oct-Nov),later,5-10,902053,0,0.0
+0.01,autumn (Oct-Nov),later,10-20,439228,113,0.026
+0.01,autumn (Oct-Nov),later,20-30,86613,794,0.917
+0.01,autumn (Oct-Nov),later,30-50,25153,941,3.741
+0.01,autumn (Oct-Nov),later,50+,3255,282,8.664
+0.01,spring (Feb-Apr),week 1,1-5,177634,1,0.001
+0.01,spring (Feb-Apr),week 1,5-10,59480,6,0.01
+0.01,spring (Feb-Apr),week 1,10-20,24387,9211,37.77
+0.01,spring (Feb-Apr),week 1,20-30,3747,3648,97.358
+0.01,spring (Feb-Apr),week 1,30-50,1100,1096,99.636
+0.01,spring (Feb-Apr),week 1,50+,259,259,100.0
+0.01,spring (Feb-Apr),week 2,1-5,145426,1,0.001
+0.01,spring (Feb-Apr),week 2,5-10,48922,0,0.0
+0.01,spring (Feb-Apr),week 2,10-20,20398,7687,37.685
+0.01,spring (Feb-Apr),week 2,20-30,2396,2277,95.033
+0.01,spring (Feb-Apr),week 2,30-50,1019,1006,98.724
+0.01,spring (Feb-Apr),week 2,50+,67,67,100.0
+0.01,spring (Feb-Apr),weeks 3-4,1-5,368292,0,0.0
+0.01,spring (Feb-Apr),weeks 3-4,5-10,130139,10,0.008
+0.01,spring (Feb-Apr),weeks 3-4,10-20,40507,10395,25.662
+0.01,spring (Feb-Apr),weeks 3-4,20-30,6317,6004,95.045
+0.01,spring (Feb-Apr),weeks 3-4,30-50,1727,1721,99.653
+0.01,spring (Feb-Apr),weeks 3-4,50+,178,178,100.0
+0.01,spring (Feb-Apr),weeks 5-8,1-5,686726,0,0.0
+0.01,spring (Feb-Apr),weeks 5-8,5-10,234391,0,0.0
+0.01,spring (Feb-Apr),weeks 5-8,10-20,101861,17845,17.519
+0.01,spring (Feb-Apr),weeks 5-8,20-30,16601,14019,84.447
+0.01,spring (Feb-Apr),weeks 5-8,30-50,3730,3564,95.55
+0.01,spring (Feb-Apr),weeks 5-8,50+,269,255,94.796
+0.01,spring (Feb-Apr),weeks 9-16,1-5,1571430,0,0.0
+0.01,spring (Feb-Apr),weeks 9-16,5-10,519987,0,0.0
+0.01,spring (Feb-Apr),weeks 9-16,10-20,260643,9892,3.795
+0.01,spring (Feb-Apr),weeks 9-16,20-30,49905,20418,40.914
+0.01,spring (Feb-Apr),weeks 9-16,30-50,13491,9191,68.127
+0.01,spring (Feb-Apr),weeks 9-16,50+,792,539,68.056
+0.01,spring (Feb-Apr),later,1-5,6342933,0,0.0
+0.01,spring (Feb-Apr),later,5-10,2045416,0,0.0
+0.01,spring (Feb-Apr),later,10-20,1049983,237,0.023
+0.01,spring (Feb-Apr),later,20-30,212761,3331,1.566
+0.01,spring (Feb-Apr),later,30-50,61589,2556,4.15
+0.01,spring (Feb-Apr),later,50+,10846,1344,12.392
+0.02,all,week 1,1-5,278145,5,0.002
+0.02,all,week 1,5-10,94291,4109,4.358
+0.02,all,week 1,10-20,44310,20335,45.893
+0.02,all,week 1,20-30,8054,7822,97.119
+0.02,all,week 1,30-50,2641,2629,99.546
+0.02,all,week 1,50+,601,601,100.0
+0.02,all,week 2,1-5,247713,11,0.004
+0.02,all,week 2,5-10,84464,3379,4.001
+0.02,all,week 2,10-20,40139,18189,45.315
+0.02,all,week 2,20-30,6545,6290,96.104
+0.02,all,week 2,30-50,2490,2457,98.675
+0.02,all,week 2,50+,347,346,99.712
+0.02,all,weeks 3-4,1-5,576901,22,0.004
+0.02,all,weeks 3-4,5-10,202557,4519,2.231
+0.02,all,weeks 3-4,10-20,80398,27129,33.743
+0.02,all,weeks 3-4,20-30,14630,13615,93.062
+0.02,all,weeks 3-4,30-50,4555,4495,98.683
+0.02,all,weeks 3-4,50+,826,821,99.395
+0.02,all,weeks 5-8,1-5,1121408,52,0.005
+0.02,all,weeks 5-8,5-10,378155,1872,0.495
+0.02,all,weeks 5-8,10-20,171346,22340,13.038
+0.02,all,weeks 5-8,20-30,29121,21501,73.833
+0.02,all,weeks 5-8,30-50,7495,6809,90.847
+0.02,all,weeks 5-8,50+,1081,1019,94.265
+0.02,all,weeks 9-16,1-5,2368523,52,0.002
+0.02,all,weeks 9-16,5-10,775159,146,0.019
+0.02,all,weeks 9-16,10-20,376848,4307,1.143
+0.02,all,weeks 9-16,20-30,67495,15912,23.575
+0.02,all,weeks 9-16,30-50,17258,8821,51.113
+0.02,all,weeks 9-16,50+,1172,695,59.3
+0.02,all,later,1-5,9103707,0,0.0
+0.02,all,later,5-10,2947469,0,0.0
+0.02,all,later,10-20,1489211,30,0.002
+0.02,all,later,20-30,299374,819,0.274
+0.02,all,later,30-50,86742,1364,1.572
+0.02,all,later,50+,14101,1151,8.163
+0.02,autumn (Oct-Nov),week 1,1-5,100511,5,0.005
+0.02,autumn (Oct-Nov),week 1,5-10,34811,4104,11.789
+0.02,autumn (Oct-Nov),week 1,10-20,19923,13816,69.347
+0.02,autumn (Oct-Nov),week 1,20-30,4307,4251,98.7
+0.02,autumn (Oct-Nov),week 1,30-50,1541,1540,99.935
+0.02,autumn (Oct-Nov),week 1,50+,342,342,100.0
+0.02,autumn (Oct-Nov),week 2,1-5,102287,11,0.011
+0.02,autumn (Oct-Nov),week 2,5-10,35542,3379,9.507
+0.02,autumn (Oct-Nov),week 2,10-20,19741,12678,64.222
+0.02,autumn (Oct-Nov),week 2,20-30,4149,4080,98.337
+0.02,autumn (Oct-Nov),week 2,30-50,1471,1470,99.932
+0.02,autumn (Oct-Nov),week 2,50+,280,279,99.643
+0.02,autumn (Oct-Nov),weeks 3-4,1-5,208609,22,0.011
+0.02,autumn (Oct-Nov),weeks 3-4,5-10,72418,4519,6.24
+0.02,autumn (Oct-Nov),weeks 3-4,10-20,39891,20671,51.819
+0.02,autumn (Oct-Nov),weeks 3-4,20-30,8313,7911,95.164
+0.02,autumn (Oct-Nov),weeks 3-4,30-50,2828,2784,98.444
+0.02,autumn (Oct-Nov),weeks 3-4,50+,648,643,99.228
+0.02,autumn (Oct-Nov),weeks 5-8,1-5,434682,52,0.012
+0.02,autumn (Oct-Nov),weeks 5-8,5-10,143764,1872,1.302
+0.02,autumn (Oct-Nov),weeks 5-8,10-20,69485,13972,20.108
+0.02,autumn (Oct-Nov),weeks 5-8,20-30,12520,9574,76.47
+0.02,autumn (Oct-Nov),weeks 5-8,30-50,3765,3367,89.429
+0.02,autumn (Oct-Nov),weeks 5-8,50+,812,768,94.581
+0.02,autumn (Oct-Nov),weeks 9-16,1-5,797093,52,0.007
+0.02,autumn (Oct-Nov),weeks 9-16,5-10,255172,146,0.057
+0.02,autumn (Oct-Nov),weeks 9-16,10-20,116205,1644,1.415
+0.02,autumn (Oct-Nov),weeks 9-16,20-30,17590,3871,22.007
+0.02,autumn (Oct-Nov),weeks 9-16,30-50,3767,1402,37.218
+0.02,autumn (Oct-Nov),weeks 9-16,50+,380,208,54.737
+0.02,autumn (Oct-Nov),later,1-5,2760774,0,0.0
+0.02,autumn (Oct-Nov),later,5-10,902053,0,0.0
+0.02,autumn (Oct-Nov),later,10-20,439228,28,0.006
+0.02,autumn (Oct-Nov),later,20-30,86613,233,0.269
+0.02,autumn (Oct-Nov),later,30-50,25153,514,2.043
+0.02,autumn (Oct-Nov),later,50+,3255,190,5.837
+0.02,spring (Feb-Apr),week 1,1-5,177634,0,0.0
+0.02,spring (Feb-Apr),week 1,5-10,59480,5,0.008
+0.02,spring (Feb-Apr),week 1,10-20,24387,6519,26.731
+0.02,spring (Feb-Apr),week 1,20-30,3747,3571,95.303
+0.02,spring (Feb-Apr),week 1,30-50,1100,1089,99.0
+0.02,spring (Feb-Apr),week 1,50+,259,259,100.0
+0.02,spring (Feb-Apr),week 2,1-5,145426,0,0.0
+0.02,spring (Feb-Apr),week 2,5-10,48922,0,0.0
+0.02,spring (Feb-Apr),week 2,10-20,20398,5511,27.017
+0.02,spring (Feb-Apr),week 2,20-30,2396,2210,92.237
+0.02,spring (Feb-Apr),week 2,30-50,1019,987,96.86
+0.02,spring (Feb-Apr),week 2,50+,67,67,100.0
+0.02,spring (Feb-Apr),weeks 3-4,1-5,368292,0,0.0
+0.02,spring (Feb-Apr),weeks 3-4,5-10,130139,0,0.0
+0.02,spring (Feb-Apr),weeks 3-4,10-20,40507,6458,15.943
+0.02,spring (Feb-Apr),weeks 3-4,20-30,6317,5704,90.296
+0.02,spring (Feb-Apr),weeks 3-4,30-50,1727,1711,99.074
+0.02,spring (Feb-Apr),weeks 3-4,50+,178,178,100.0
+0.02,spring (Feb-Apr),weeks 5-8,1-5,686726,0,0.0
+0.02,spring (Feb-Apr),weeks 5-8,5-10,234391,0,0.0
+0.02,spring (Feb-Apr),weeks 5-8,10-20,101861,8368,8.215
+0.02,spring (Feb-Apr),weeks 5-8,20-30,16601,11927,71.845
+0.02,spring (Feb-Apr),weeks 5-8,30-50,3730,3442,92.279
+0.02,spring (Feb-Apr),weeks 5-8,50+,269,251,93.309
+0.02,spring (Feb-Apr),weeks 9-16,1-5,1571430,0,0.0
+0.02,spring (Feb-Apr),weeks 9-16,5-10,519987,0,0.0
+0.02,spring (Feb-Apr),weeks 9-16,10-20,260643,2663,1.022
+0.02,spring (Feb-Apr),weeks 9-16,20-30,49905,12041,24.128
+0.02,spring (Feb-Apr),weeks 9-16,30-50,13491,7419,54.992
+0.02,spring (Feb-Apr),weeks 9-16,50+,792,487,61.49
+0.02,spring (Feb-Apr),later,1-5,6342933,0,0.0
+0.02,spring (Feb-Apr),later,5-10,2045416,0,0.0
+0.02,spring (Feb-Apr),later,10-20,1049983,2,0.0
+0.02,spring (Feb-Apr),later,20-30,212761,586,0.275
+0.02,spring (Feb-Apr),later,30-50,61589,850,1.38
+0.02,spring (Feb-Apr),later,50+,10846,961,8.86
+0.05,all,week 1,1-5,278145,2,0.001
+0.05,all,week 1,5-10,94291,1933,2.05
+0.05,all,week 1,10-20,44310,13551,30.582
+0.05,all,week 1,20-30,8054,7366,91.458
+0.05,all,week 1,30-50,2641,2621,99.243
+0.05,all,week 1,50+,601,601,100.0
+0.05,all,week 2,1-5,247713,6,0.002
+0.05,all,week 2,5-10,84464,1393,1.649
+0.05,all,week 2,10-20,40139,11846,29.512
+0.05,all,week 2,20-30,6545,5955,90.985
+0.05,all,week 2,30-50,2490,2442,98.072
+0.05,all,week 2,50+,347,346,99.712
+0.05,all,weeks 3-4,1-5,576901,9,0.002
+0.05,all,weeks 3-4,5-10,202557,1178,0.582
+0.05,all,weeks 3-4,10-20,80398,14932,18.573
+0.05,all,weeks 3-4,20-30,14630,11592,79.234
+0.05,all,weeks 3-4,30-50,4555,4387,96.312
+0.05,all,weeks 3-4,50+,826,819,99.153
+0.05,all,weeks 5-8,1-5,1121408,20,0.002
+0.05,all,weeks 5-8,5-10,378155,363,0.096
+0.05,all,weeks 5-8,10-20,171346,6582,3.841
+0.05,all,weeks 5-8,20-30,29121,12921,44.37
+0.05,all,weeks 5-8,30-50,7495,5913,78.893
+0.05,all,weeks 5-8,50+,1081,975,90.194
+0.05,all,weeks 9-16,1-5,2368523,12,0.001
+0.05,all,weeks 9-16,5-10,775159,29,0.004
+0.05,all,weeks 9-16,10-20,376848,155,0.041
+0.05,all,weeks 9-16,20-30,67495,4456,6.602
+0.05,all,weeks 9-16,30-50,17258,4927,28.549
+0.05,all,weeks 9-16,50+,1172,560,47.782
+0.05,all,later,1-5,9103707,0,0.0
+0.05,all,later,5-10,2947469,0,0.0
+0.05,all,later,10-20,1489211,0,0.0
+0.05,all,later,20-30,299374,21,0.007
+0.05,all,later,30-50,86742,242,0.279
+0.05,all,later,50+,14101,713,5.056
+0.05,autumn (Oct-Nov),week 1,1-5,100511,2,0.002
+0.05,autumn (Oct-Nov),week 1,5-10,34811,1933,5.553
+0.05,autumn (Oct-Nov),week 1,10-20,19923,10602,53.215
+0.05,autumn (Oct-Nov),week 1,20-30,4307,4151,96.378
+0.05,autumn (Oct-Nov),week 1,30-50,1541,1537,99.74
+0.05,autumn (Oct-Nov),week 1,50+,342,342,100.0
+0.05,autumn (Oct-Nov),week 2,1-5,102287,6,0.006
+0.05,autumn (Oct-Nov),week 2,5-10,35542,1393,3.919
+0.05,autumn (Oct-Nov),week 2,10-20,19741,9316,47.191
+0.05,autumn (Oct-Nov),week 2,20-30,4149,3971,95.71
+0.05,autumn (Oct-Nov),week 2,30-50,1471,1468,99.796
+0.05,autumn (Oct-Nov),week 2,50+,280,279,99.643
+0.05,autumn (Oct-Nov),weeks 3-4,1-5,208609,9,0.004
+0.05,autumn (Oct-Nov),weeks 3-4,5-10,72418,1178,1.627
+0.05,autumn (Oct-Nov),weeks 3-4,10-20,39891,13315,33.378
+0.05,autumn (Oct-Nov),weeks 3-4,20-30,8313,7148,85.986
+0.05,autumn (Oct-Nov),weeks 3-4,30-50,2828,2738,96.818
+0.05,autumn (Oct-Nov),weeks 3-4,50+,648,641,98.92
+0.05,autumn (Oct-Nov),weeks 5-8,1-5,434682,20,0.005
+0.05,autumn (Oct-Nov),weeks 5-8,5-10,143764,363,0.252
+0.05,autumn (Oct-Nov),weeks 5-8,10-20,69485,5790,8.333
+0.05,autumn (Oct-Nov),weeks 5-8,20-30,12520,6663,53.219
+0.05,autumn (Oct-Nov),weeks 5-8,30-50,3765,2981,79.177
+0.05,autumn (Oct-Nov),weeks 5-8,50+,812,738,90.887
+0.05,autumn (Oct-Nov),weeks 9-16,1-5,797093,12,0.002
+0.05,autumn (Oct-Nov),weeks 9-16,5-10,255172,29,0.011
+0.05,autumn (Oct-Nov),weeks 9-16,10-20,116205,117,0.101
+0.05,autumn (Oct-Nov),weeks 9-16,20-30,17590,1243,7.067
+0.05,autumn (Oct-Nov),weeks 9-16,30-50,3767,766,20.334
+0.05,autumn (Oct-Nov),weeks 9-16,50+,380,156,41.053
+0.05,autumn (Oct-Nov),later,1-5,2760774,0,0.0
+0.05,autumn (Oct-Nov),later,5-10,902053,0,0.0
+0.05,autumn (Oct-Nov),later,10-20,439228,0,0.0
+0.05,autumn (Oct-Nov),later,20-30,86613,21,0.024
+0.05,autumn (Oct-Nov),later,30-50,25153,156,0.62
+0.05,autumn (Oct-Nov),later,50+,3255,89,2.734
+0.05,spring (Feb-Apr),week 1,1-5,177634,0,0.0
+0.05,spring (Feb-Apr),week 1,5-10,59480,0,0.0
+0.05,spring (Feb-Apr),week 1,10-20,24387,2949,12.093
+0.05,spring (Feb-Apr),week 1,20-30,3747,3215,85.802
+0.05,spring (Feb-Apr),week 1,30-50,1100,1084,98.545
+0.05,spring (Feb-Apr),week 1,50+,259,259,100.0
+0.05,spring (Feb-Apr),week 2,1-5,145426,0,0.0
+0.05,spring (Feb-Apr),week 2,5-10,48922,0,0.0
+0.05,spring (Feb-Apr),week 2,10-20,20398,2530,12.403
+0.05,spring (Feb-Apr),week 2,20-30,2396,1984,82.805
+0.05,spring (Feb-Apr),week 2,30-50,1019,974,95.584
+0.05,spring (Feb-Apr),week 2,50+,67,67,100.0
+0.05,spring (Feb-Apr),weeks 3-4,1-5,368292,0,0.0
+0.05,spring (Feb-Apr),weeks 3-4,5-10,130139,0,0.0
+0.05,spring (Feb-Apr),weeks 3-4,10-20,40507,1617,3.992
+0.05,spring (Feb-Apr),weeks 3-4,20-30,6317,4444,70.35
+0.05,spring (Feb-Apr),weeks 3-4,30-50,1727,1649,95.483
+0.05,spring (Feb-Apr),weeks 3-4,50+,178,178,100.0
+0.05,spring (Feb-Apr),weeks 5-8,1-5,686726,0,0.0
+0.05,spring (Feb-Apr),weeks 5-8,5-10,234391,0,0.0
+0.05,spring (Feb-Apr),weeks 5-8,10-20,101861,792,0.778
+0.05,spring (Feb-Apr),weeks 5-8,20-30,16601,6258,37.697
+0.05,spring (Feb-Apr),weeks 5-8,30-50,3730,2932,78.606
+0.05,spring (Feb-Apr),weeks 5-8,50+,269,237,88.104
+0.05,spring (Feb-Apr),weeks 9-16,1-5,1571430,0,0.0
+0.05,spring (Feb-Apr),weeks 9-16,5-10,519987,0,0.0
+0.05,spring (Feb-Apr),weeks 9-16,10-20,260643,38,0.015
+0.05,spring (Feb-Apr),weeks 9-16,20-30,49905,3213,6.438
+0.05,spring (Feb-Apr),weeks 9-16,30-50,13491,4161,30.843
+0.05,spring (Feb-Apr),weeks 9-16,50+,792,404,51.01
+0.05,spring (Feb-Apr),later,1-5,6342933,0,0.0
+0.05,spring (Feb-Apr),later,5-10,2045416,0,0.0
+0.05,spring (Feb-Apr),later,10-20,1049983,0,0.0
+0.05,spring (Feb-Apr),later,20-30,212761,0,0.0
+0.05,spring (Feb-Apr),later,30-50,61589,86,0.14
+0.05,spring (Feb-Apr),later,50+,10846,624,5.753
+0.1,all,week 1,1-5,278145,1,0.0
+0.1,all,week 1,5-10,94291,639,0.678
+0.1,all,week 1,10-20,44310,8416,18.993
+0.1,all,week 1,20-30,8054,6260,77.725
+0.1,all,week 1,30-50,2641,2587,97.955
+0.1,all,week 1,50+,601,601,100.0
+0.1,all,week 2,1-5,247713,2,0.001
+0.1,all,week 2,5-10,84464,276,0.327
+0.1,all,week 2,10-20,40139,6419,15.992
+0.1,all,week 2,20-30,6545,5269,80.504
+0.1,all,week 2,30-50,2490,2382,95.663
+0.1,all,week 2,50+,347,345,99.424
+0.1,all,weeks 3-4,1-5,576901,3,0.001
+0.1,all,weeks 3-4,5-10,202557,143,0.071
+0.1,all,weeks 3-4,10-20,80398,6899,8.581
+0.1,all,weeks 3-4,20-30,14630,7999,54.675
+0.1,all,weeks 3-4,30-50,4555,4016,88.167
+0.1,all,weeks 3-4,50+,826,809,97.942
+0.1,all,weeks 5-8,1-5,1121408,8,0.001
+0.1,all,weeks 5-8,5-10,378155,72,0.019
+0.1,all,weeks 5-8,10-20,171346,1918,1.119
+0.1,all,weeks 5-8,20-30,29121,5056,17.362
+0.1,all,weeks 5-8,30-50,7495,4358,58.145
+0.1,all,weeks 5-8,50+,1081,923,85.384
+0.1,all,weeks 9-16,1-5,2368523,0,0.0
+0.1,all,weeks 9-16,5-10,775159,3,0.0
+0.1,all,weeks 9-16,10-20,376848,12,0.003
+0.1,all,weeks 9-16,20-30,67495,567,0.84
+0.1,all,weeks 9-16,30-50,17258,2077,12.035
+0.1,all,weeks 9-16,50+,1172,434,37.031
+0.1,all,later,1-5,9103707,0,0.0
+0.1,all,later,5-10,2947469,0,0.0
+0.1,all,later,10-20,1489211,0,0.0
+0.1,all,later,20-30,299374,1,0.0
+0.1,all,later,30-50,86742,36,0.042
+0.1,all,later,50+,14101,225,1.596
+0.1,autumn (Oct-Nov),week 1,1-5,100511,1,0.001
+0.1,autumn (Oct-Nov),week 1,5-10,34811,639,1.836
+0.1,autumn (Oct-Nov),week 1,10-20,19923,7382,37.053
+0.1,autumn (Oct-Nov),week 1,20-30,4307,3894,90.411
+0.1,autumn (Oct-Nov),week 1,30-50,1541,1529,99.221
+0.1,autumn (Oct-Nov),week 1,50+,342,342,100.0
+0.1,autumn (Oct-Nov),week 2,1-5,102287,2,0.002
+0.1,autumn (Oct-Nov),week 2,5-10,35542,276,0.777
+0.1,autumn (Oct-Nov),week 2,10-20,19741,5863,29.7
+0.1,autumn (Oct-Nov),week 2,20-30,4149,3719,89.636
+0.1,autumn (Oct-Nov),week 2,30-50,1471,1460,99.252
+0.1,autumn (Oct-Nov),week 2,50+,280,278,99.286
+0.1,autumn (Oct-Nov),weeks 3-4,1-5,208609,3,0.001
+0.1,autumn (Oct-Nov),weeks 3-4,5-10,72418,143,0.197
+0.1,autumn (Oct-Nov),weeks 3-4,10-20,39891,6752,16.926
+0.1,autumn (Oct-Nov),weeks 3-4,20-30,8313,5729,68.916
+0.1,autumn (Oct-Nov),weeks 3-4,30-50,2828,2603,92.044
+0.1,autumn (Oct-Nov),weeks 3-4,50+,648,632,97.531
+0.1,autumn (Oct-Nov),weeks 5-8,1-5,434682,8,0.002
+0.1,autumn (Oct-Nov),weeks 5-8,5-10,143764,72,0.05
+0.1,autumn (Oct-Nov),weeks 5-8,10-20,69485,1895,2.727
+0.1,autumn (Oct-Nov),weeks 5-8,20-30,12520,3579,28.586
+0.1,autumn (Oct-Nov),weeks 5-8,30-50,3765,2361,62.709
+0.1,autumn (Oct-Nov),weeks 5-8,50+,812,694,85.468
+0.1,autumn (Oct-Nov),weeks 9-16,1-5,797093,0,0.0
+0.1,autumn (Oct-Nov),weeks 9-16,5-10,255172,3,0.001
+0.1,autumn (Oct-Nov),weeks 9-16,10-20,116205,12,0.01
+0.1,autumn (Oct-Nov),weeks 9-16,20-30,17590,265,1.507
+0.1,autumn (Oct-Nov),weeks 9-16,30-50,3767,354,9.397
+0.1,autumn (Oct-Nov),weeks 9-16,50+,380,120,31.579
+0.1,autumn (Oct-Nov),later,1-5,2760774,0,0.0
+0.1,autumn (Oct-Nov),later,5-10,902053,0,0.0
+0.1,autumn (Oct-Nov),later,10-20,439228,0,0.0
+0.1,autumn (Oct-Nov),later,20-30,86613,1,0.001
+0.1,autumn (Oct-Nov),later,30-50,25153,36,0.143
+0.1,autumn (Oct-Nov),later,50+,3255,38,1.167
+0.1,spring (Feb-Apr),week 1,1-5,177634,0,0.0
+0.1,spring (Feb-Apr),week 1,5-10,59480,0,0.0
+0.1,spring (Feb-Apr),week 1,10-20,24387,1034,4.24
+0.1,spring (Feb-Apr),week 1,20-30,3747,2366,63.144
+0.1,spring (Feb-Apr),week 1,30-50,1100,1058,96.182
+0.1,spring (Feb-Apr),week 1,50+,259,259,100.0
+0.1,spring (Feb-Apr),week 2,1-5,145426,0,0.0
+0.1,spring (Feb-Apr),week 2,5-10,48922,0,0.0
+0.1,spring (Feb-Apr),week 2,10-20,20398,556,2.726
+0.1,spring (Feb-Apr),week 2,20-30,2396,1550,64.691
+0.1,spring (Feb-Apr),week 2,30-50,1019,922,90.481
+0.1,spring (Feb-Apr),week 2,50+,67,67,100.0
+0.1,spring (Feb-Apr),weeks 3-4,1-5,368292,0,0.0
+0.1,spring (Feb-Apr),weeks 3-4,5-10,130139,0,0.0
+0.1,spring (Feb-Apr),weeks 3-4,10-20,40507,147,0.363
+0.1,spring (Feb-Apr),weeks 3-4,20-30,6317,2270,35.935
+0.1,spring (Feb-Apr),weeks 3-4,30-50,1727,1413,81.818
+0.1,spring (Feb-Apr),weeks 3-4,50+,178,177,99.438
+0.1,spring (Feb-Apr),weeks 5-8,1-5,686726,0,0.0
+0.1,spring (Feb-Apr),weeks 5-8,5-10,234391,0,0.0
+0.1,spring (Feb-Apr),weeks 5-8,10-20,101861,23,0.023
+0.1,spring (Feb-Apr),weeks 5-8,20-30,16601,1477,8.897
+0.1,spring (Feb-Apr),weeks 5-8,30-50,3730,1997,53.539
+0.1,spring (Feb-Apr),weeks 5-8,50+,269,229,85.13
+0.1,spring (Feb-Apr),weeks 9-16,1-5,1571430,0,0.0
+0.1,spring (Feb-Apr),weeks 9-16,5-10,519987,0,0.0
+0.1,spring (Feb-Apr),weeks 9-16,10-20,260643,0,0.0
+0.1,spring (Feb-Apr),weeks 9-16,20-30,49905,302,0.605
+0.1,spring (Feb-Apr),weeks 9-16,30-50,13491,1723,12.771
+0.1,spring (Feb-Apr),weeks 9-16,50+,792,314,39.646
+0.1,spring (Feb-Apr),later,1-5,6342933,0,0.0
+0.1,spring (Feb-Apr),later,5-10,2045416,0,0.0
+0.1,spring (Feb-Apr),later,10-20,1049983,0,0.0
+0.1,spring (Feb-Apr),later,20-30,212761,0,0.0
+0.1,spring (Feb-Apr),later,30-50,61589,0,0.0
+0.1,spring (Feb-Apr),later,50+,10846,187,1.724
+0.2,all,week 1,1-5,278145,0,0.0
+0.2,all,week 1,5-10,94291,71,0.075
+0.2,all,week 1,10-20,44310,3823,8.628
+0.2,all,week 1,20-30,8054,4402,54.656
+0.2,all,week 1,30-50,2641,2386,90.345
+0.2,all,week 1,50+,601,601,100.0
+0.2,all,week 2,1-5,247713,1,0.0
+0.2,all,week 2,5-10,84464,21,0.025
+0.2,all,week 2,10-20,40139,2380,5.929
+0.2,all,week 2,20-30,6545,3359,51.322
+0.2,all,week 2,30-50,2490,2020,81.124
+0.2,all,week 2,50+,347,343,98.847
+0.2,all,weeks 3-4,1-5,576901,0,0.0
+0.2,all,weeks 3-4,5-10,202557,6,0.003
+0.2,all,weeks 3-4,10-20,80398,1906,2.371
+0.2,all,weeks 3-4,20-30,14630,3617,24.723
+0.2,all,weeks 3-4,30-50,4555,3093,67.903
+0.2,all,weeks 3-4,50+,826,789,95.521
+0.2,all,weeks 5-8,1-5,1121408,0,0.0
+0.2,all,weeks 5-8,5-10,378155,0,0.0
+0.2,all,weeks 5-8,10-20,171346,364,0.212
+0.2,all,weeks 5-8,20-30,29121,1280,4.395
+0.2,all,weeks 5-8,30-50,7495,2203,29.393
+0.2,all,weeks 5-8,50+,1081,798,73.821
+0.2,all,weeks 9-16,1-5,2368523,0,0.0
+0.2,all,weeks 9-16,5-10,775159,0,0.0
+0.2,all,weeks 9-16,10-20,376848,0,0.0
+0.2,all,weeks 9-16,20-30,67495,18,0.027
+0.2,all,weeks 9-16,30-50,17258,238,1.379
+0.2,all,weeks 9-16,50+,1172,212,18.089
+0.2,all,later,1-5,9103707,0,0.0
+0.2,all,later,5-10,2947469,0,0.0
+0.2,all,later,10-20,1489211,0,0.0
+0.2,all,later,20-30,299374,0,0.0
+0.2,all,later,30-50,86742,5,0.006
+0.2,all,later,50+,14101,5,0.035
+0.2,autumn (Oct-Nov),week 1,1-5,100511,0,0.0
+0.2,autumn (Oct-Nov),week 1,5-10,34811,71,0.204
+0.2,autumn (Oct-Nov),week 1,10-20,19923,3778,18.963
+0.2,autumn (Oct-Nov),week 1,20-30,4307,3195,74.182
+0.2,autumn (Oct-Nov),week 1,30-50,1541,1487,96.496
+0.2,autumn (Oct-Nov),week 1,50+,342,342,100.0
+0.2,autumn (Oct-Nov),week 2,1-5,102287,1,0.001
+0.2,autumn (Oct-Nov),week 2,5-10,35542,21,0.059
+0.2,autumn (Oct-Nov),week 2,10-20,19741,2379,12.051
+0.2,autumn (Oct-Nov),week 2,20-30,4149,2797,67.414
+0.2,autumn (Oct-Nov),week 2,30-50,1471,1412,95.989
+0.2,autumn (Oct-Nov),week 2,50+,280,277,98.929
+0.2,autumn (Oct-Nov),weeks 3-4,1-5,208609,0,0.0
+0.2,autumn (Oct-Nov),weeks 3-4,5-10,72418,6,0.008
+0.2,autumn (Oct-Nov),weeks 3-4,10-20,39891,1906,4.778
+0.2,autumn (Oct-Nov),weeks 3-4,20-30,8313,3343,40.214
+0.2,autumn (Oct-Nov),weeks 3-4,30-50,2828,2239,79.173
+0.2,autumn (Oct-Nov),weeks 3-4,50+,648,615,94.907
+0.2,autumn (Oct-Nov),weeks 5-8,1-5,434682,0,0.0
+0.2,autumn (Oct-Nov),weeks 5-8,5-10,143764,0,0.0
+0.2,autumn (Oct-Nov),weeks 5-8,10-20,69485,364,0.524
+0.2,autumn (Oct-Nov),weeks 5-8,20-30,12520,1209,9.657
+0.2,autumn (Oct-Nov),weeks 5-8,30-50,3765,1396,37.078
+0.2,autumn (Oct-Nov),weeks 5-8,50+,812,604,74.384
+0.2,autumn (Oct-Nov),weeks 9-16,1-5,797093,0,0.0
+0.2,autumn (Oct-Nov),weeks 9-16,5-10,255172,0,0.0
+0.2,autumn (Oct-Nov),weeks 9-16,10-20,116205,0,0.0
+0.2,autumn (Oct-Nov),weeks 9-16,20-30,17590,18,0.102
+0.2,autumn (Oct-Nov),weeks 9-16,30-50,3767,105,2.787
+0.2,autumn (Oct-Nov),weeks 9-16,50+,380,62,16.316
+0.2,autumn (Oct-Nov),later,1-5,2760774,0,0.0
+0.2,autumn (Oct-Nov),later,5-10,902053,0,0.0
+0.2,autumn (Oct-Nov),later,10-20,439228,0,0.0
+0.2,autumn (Oct-Nov),later,20-30,86613,0,0.0
+0.2,autumn (Oct-Nov),later,30-50,25153,5,0.02
+0.2,autumn (Oct-Nov),later,50+,3255,4,0.123
+0.2,spring (Feb-Apr),week 1,1-5,177634,0,0.0
+0.2,spring (Feb-Apr),week 1,5-10,59480,0,0.0
+0.2,spring (Feb-Apr),week 1,10-20,24387,45,0.185
+0.2,spring (Feb-Apr),week 1,20-30,3747,1207,32.212
+0.2,spring (Feb-Apr),week 1,30-50,1100,899,81.727
+0.2,spring (Feb-Apr),week 1,50+,259,259,100.0
+0.2,spring (Feb-Apr),week 2,1-5,145426,0,0.0
+0.2,spring (Feb-Apr),week 2,5-10,48922,0,0.0
+0.2,spring (Feb-Apr),week 2,10-20,20398,1,0.005
+0.2,spring (Feb-Apr),week 2,20-30,2396,562,23.456
+0.2,spring (Feb-Apr),week 2,30-50,1019,608,59.666
+0.2,spring (Feb-Apr),week 2,50+,67,66,98.507
+0.2,spring (Feb-Apr),weeks 3-4,1-5,368292,0,0.0
+0.2,spring (Feb-Apr),weeks 3-4,5-10,130139,0,0.0
+0.2,spring (Feb-Apr),weeks 3-4,10-20,40507,0,0.0
+0.2,spring (Feb-Apr),weeks 3-4,20-30,6317,274,4.338
+0.2,spring (Feb-Apr),weeks 3-4,30-50,1727,854,49.45
+0.2,spring (Feb-Apr),weeks 3-4,50+,178,174,97.753
+0.2,spring (Feb-Apr),weeks 5-8,1-5,686726,0,0.0
+0.2,spring (Feb-Apr),weeks 5-8,5-10,234391,0,0.0
+0.2,spring (Feb-Apr),weeks 5-8,10-20,101861,0,0.0
+0.2,spring (Feb-Apr),weeks 5-8,20-30,16601,71,0.428
+0.2,spring (Feb-Apr),weeks 5-8,30-50,3730,807,21.635
+0.2,spring (Feb-Apr),weeks 5-8,50+,269,194,72.119
+0.2,spring (Feb-Apr),weeks 9-16,1-5,1571430,0,0.0
+0.2,spring (Feb-Apr),weeks 9-16,5-10,519987,0,0.0
+0.2,spring (Feb-Apr),weeks 9-16,10-20,260643,0,0.0
+0.2,spring (Feb-Apr),weeks 9-16,20-30,49905,0,0.0
+0.2,spring (Feb-Apr),weeks 9-16,30-50,13491,133,0.986
+0.2,spring (Feb-Apr),weeks 9-16,50+,792,150,18.939
+0.2,spring (Feb-Apr),later,1-5,6342933,0,0.0
+0.2,spring (Feb-Apr),later,5-10,2045416,0,0.0
+0.2,spring (Feb-Apr),later,10-20,1049983,0,0.0
+0.2,spring (Feb-Apr),later,20-30,212761,0,0.0
+0.2,spring (Feb-Apr),later,30-50,61589,0,0.0
+0.2,spring (Feb-Apr),later,50+,10846,1,0.009
+0.5,all,week 1,1-5,278145,0,0.0
+0.5,all,week 1,5-10,94291,1,0.001
+0.5,all,week 1,10-20,44310,616,1.39
+0.5,all,week 1,20-30,8054,1605,19.928
+0.5,all,week 1,30-50,2641,1591,60.242
+0.5,all,week 1,50+,601,588,97.837
+0.5,all,week 2,1-5,247713,0,0.0
+0.5,all,week 2,5-10,84464,0,0.0
+0.5,all,week 2,10-20,40139,219,0.546
+0.5,all,week 2,20-30,6545,858,13.109
+0.5,all,week 2,30-50,2490,1081,43.414
+0.5,all,week 2,50+,347,325,93.66
+0.5,all,weeks 3-4,1-5,576901,0,0.0
+0.5,all,weeks 3-4,5-10,202557,0,0.0
+0.5,all,weeks 3-4,10-20,80398,85,0.106
+0.5,all,weeks 3-4,20-30,14630,563,3.848
+0.5,all,weeks 3-4,30-50,4555,1151,25.269
+0.5,all,weeks 3-4,50+,826,656,79.419
+0.5,all,weeks 5-8,1-5,1121408,0,0.0
+0.5,all,weeks 5-8,5-10,378155,0,0.0
+0.5,all,weeks 5-8,10-20,171346,8,0.005
+0.5,all,weeks 5-8,20-30,29121,60,0.206
+0.5,all,weeks 5-8,30-50,7495,359,4.79
+0.5,all,weeks 5-8,50+,1081,449,41.536
+0.5,all,weeks 9-16,1-5,2368523,0,0.0
+0.5,all,weeks 9-16,5-10,775159,0,0.0
+0.5,all,weeks 9-16,10-20,376848,0,0.0
+0.5,all,weeks 9-16,20-30,67495,0,0.0
+0.5,all,weeks 9-16,30-50,17258,0,0.0
+0.5,all,weeks 9-16,50+,1172,21,1.792
+0.5,all,later,1-5,9103707,0,0.0
+0.5,all,later,5-10,2947469,0,0.0
+0.5,all,later,10-20,1489211,0,0.0
+0.5,all,later,20-30,299374,0,0.0
+0.5,all,later,30-50,86742,0,0.0
+0.5,all,later,50+,14101,0,0.0
+0.5,autumn (Oct-Nov),week 1,1-5,100511,0,0.0
+0.5,autumn (Oct-Nov),week 1,5-10,34811,1,0.003
+0.5,autumn (Oct-Nov),week 1,10-20,19923,616,3.092
+0.5,autumn (Oct-Nov),week 1,20-30,4307,1501,34.85
+0.5,autumn (Oct-Nov),week 1,30-50,1541,1185,76.898
+0.5,autumn (Oct-Nov),week 1,50+,342,334,97.661
+0.5,autumn (Oct-Nov),week 2,1-5,102287,0,0.0
+0.5,autumn (Oct-Nov),week 2,5-10,35542,0,0.0
+0.5,autumn (Oct-Nov),week 2,10-20,19741,219,1.109
+0.5,autumn (Oct-Nov),week 2,20-30,4149,855,20.607
+0.5,autumn (Oct-Nov),week 2,30-50,1471,973,66.145
+0.5,autumn (Oct-Nov),week 2,50+,280,265,94.643
+0.5,autumn (Oct-Nov),weeks 3-4,1-5,208609,0,0.0
+0.5,autumn (Oct-Nov),weeks 3-4,5-10,72418,0,0.0
+0.5,autumn (Oct-Nov),weeks 3-4,10-20,39891,85,0.213
+0.5,autumn (Oct-Nov),weeks 3-4,20-30,8313,562,6.76
+0.5,autumn (Oct-Nov),weeks 3-4,30-50,2828,1055,37.306
+0.5,autumn (Oct-Nov),weeks 3-4,50+,648,520,80.247
+0.5,autumn (Oct-Nov),weeks 5-8,1-5,434682,0,0.0
+0.5,autumn (Oct-Nov),weeks 5-8,5-10,143764,0,0.0
+0.5,autumn (Oct-Nov),weeks 5-8,10-20,69485,8,0.012
+0.5,autumn (Oct-Nov),weeks 5-8,20-30,12520,60,0.479
+0.5,autumn (Oct-Nov),weeks 5-8,30-50,3765,278,7.384
+0.5,autumn (Oct-Nov),weeks 5-8,50+,812,382,47.044
+0.5,autumn (Oct-Nov),weeks 9-16,1-5,797093,0,0.0
+0.5,autumn (Oct-Nov),weeks 9-16,5-10,255172,0,0.0
+0.5,autumn (Oct-Nov),weeks 9-16,10-20,116205,0,0.0
+0.5,autumn (Oct-Nov),weeks 9-16,20-30,17590,0,0.0
+0.5,autumn (Oct-Nov),weeks 9-16,30-50,3767,0,0.0
+0.5,autumn (Oct-Nov),weeks 9-16,50+,380,10,2.632
+0.5,autumn (Oct-Nov),later,1-5,2760774,0,0.0
+0.5,autumn (Oct-Nov),later,5-10,902053,0,0.0
+0.5,autumn (Oct-Nov),later,10-20,439228,0,0.0
+0.5,autumn (Oct-Nov),later,20-30,86613,0,0.0
+0.5,autumn (Oct-Nov),later,30-50,25153,0,0.0
+0.5,autumn (Oct-Nov),later,50+,3255,0,0.0
+0.5,spring (Feb-Apr),week 1,1-5,177634,0,0.0
+0.5,spring (Feb-Apr),week 1,5-10,59480,0,0.0
+0.5,spring (Feb-Apr),week 1,10-20,24387,0,0.0
+0.5,spring (Feb-Apr),week 1,20-30,3747,104,2.776
+0.5,spring (Feb-Apr),week 1,30-50,1100,406,36.909
+0.5,spring (Feb-Apr),week 1,50+,259,254,98.069
+0.5,spring (Feb-Apr),week 2,1-5,145426,0,0.0
+0.5,spring (Feb-Apr),week 2,5-10,48922,0,0.0
+0.5,spring (Feb-Apr),week 2,10-20,20398,0,0.0
+0.5,spring (Feb-Apr),week 2,20-30,2396,3,0.125
+0.5,spring (Feb-Apr),week 2,30-50,1019,108,10.599
+0.5,spring (Feb-Apr),week 2,50+,67,60,89.552
+0.5,spring (Feb-Apr),weeks 3-4,1-5,368292,0,0.0
+0.5,spring (Feb-Apr),weeks 3-4,5-10,130139,0,0.0
+0.5,spring (Feb-Apr),weeks 3-4,10-20,40507,0,0.0
+0.5,spring (Feb-Apr),weeks 3-4,20-30,6317,1,0.016
+0.5,spring (Feb-Apr),weeks 3-4,30-50,1727,96,5.559
+0.5,spring (Feb-Apr),weeks 3-4,50+,178,136,76.404
+0.5,spring (Feb-Apr),weeks 5-8,1-5,686726,0,0.0
+0.5,spring (Feb-Apr),weeks 5-8,5-10,234391,0,0.0
+0.5,spring (Feb-Apr),weeks 5-8,10-20,101861,0,0.0
+0.5,spring (Feb-Apr),weeks 5-8,20-30,16601,0,0.0
+0.5,spring (Feb-Apr),weeks 5-8,30-50,3730,81,2.172
+0.5,spring (Feb-Apr),weeks 5-8,50+,269,67,24.907
+0.5,spring (Feb-Apr),weeks 9-16,1-5,1571430,0,0.0
+0.5,spring (Feb-Apr),weeks 9-16,5-10,519987,0,0.0
+0.5,spring (Feb-Apr),weeks 9-16,10-20,260643,0,0.0
+0.5,spring (Feb-Apr),weeks 9-16,20-30,49905,0,0.0
+0.5,spring (Feb-Apr),weeks 9-16,30-50,13491,0,0.0
+0.5,spring (Feb-Apr),weeks 9-16,50+,792,11,1.389
+0.5,spring (Feb-Apr),later,1-5,6342933,0,0.0
+0.5,spring (Feb-Apr),later,5-10,2045416,0,0.0
+0.5,spring (Feb-Apr),later,10-20,1049983,0,0.0
+0.5,spring (Feb-Apr),later,20-30,212761,0,0.0
+0.5,spring (Feb-Apr),later,30-50,61589,0,0.0
+0.5,spring (Feb-Apr),later,50+,10846,0,0.0
