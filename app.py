@@ -214,6 +214,11 @@ def tab_farmer(models, error):
         st.error(f"{e} You can still use the tab \"{TAB_ADVISOR}\" with your own weather table.")
         return
     today, last = pd.Timestamp(info["today"]), weather.index[-1]
+    dry = info.get("days_without_rain") or []
+    if dry:
+        st.warning(f"The weather service has no rain value for {len(dry)} of the past days "
+                   f"({ad.fmt_day(dry[0])} to {ad.fmt_day(dry[-1])}). They count as dry here, so the soil may be "
+                   "wetter than the app assumes.")
 
     with st.expander("Settings"):
         e1, e2, e3 = st.columns(3, gap="large")

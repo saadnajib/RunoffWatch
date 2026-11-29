@@ -33,7 +33,7 @@ on the full data; do not let an assistant change them from memory.
 > - **The live forecast is not yet verified end to end** (7.1). The service
 >   refused the forecast requests from the build environment. It must be
 >   tried once on the project PC (section 13).
-> - 617 tests pass (603 after the risk calendar, 594 before it).
+> - 619 tests pass (603 after the risk calendar, 594 before it).
 >
 > *26 Nov 2026 (kept for context):*
 >
@@ -1587,6 +1587,16 @@ computed before.
     requests"; it limits requests from shared addresses). It must be tried
     once on the project PC (section 13). If the service refuses the 92-day
     look-back, the code asks again with 45 days.
+  - **First live try on the project PC (29 Nov 2026):** the place search and
+    the weather request both worked, but the tab stopped with "a table with
+    missing days": the service does not have a value for every past day.
+    Changed the same day: short holes in the past (up to 3 days) are now
+    bridged (temperature drawn between its neighbours; days without a rain
+    value count as dry, and the tab says which days), a longer hole is where
+    the table starts, and the forecast ends at the first incomplete day. At
+    least 30 complete days before today are needed; with fewer the message
+    says how many there are. This change is tested with made-up answers
+    only; a second live try is still open.
 - **Checked in a browser (26 Nov 2026, before the risk calendar tab):** all
   five tabs at a width of 1400 pixels, and the first two tabs at 520 pixels
   (the columns stack under each other, nothing runs off the side).
@@ -1731,7 +1741,7 @@ cd RunoffWatch
 python -m venv .venv
 .venv\Scripts\activate          # Windows; on Mac/Linux: source .venv/bin/activate
 pip install -e ".[dev,app]"
-python -m pytest -q             # 617 passed (29 Nov, with PyTorch installed)
+python -m pytest -q             # 619 passed (29 Nov, with PyTorch installed)
 python -m runoffwatch whatif
 streamlit run app.py
 ```
@@ -1914,7 +1924,7 @@ python -m runoffwatch check --features <table> --models models/varied --results 
 - The first tab needs the internet; all other tabs work without it.
 - The tests never use the network: the app's weather calls are replaced by
   made-up answers. New test file `tests/test_weather.py`.
-- 617 tests pass (29 Nov 2026, with PyTorch installed; before: 603).
+- 619 tests pass (29 Nov 2026, with PyTorch installed; before: 603).
 
 Modules (`runoffwatch/`):
 
@@ -2142,7 +2152,7 @@ decks. New since 17 Nov:
   It gets the place, the rain of the last days and the forecast from
   Open-Meteo, checks nine spray days and gives one answer. New module
   `weather.py` (section 10). Tested without the network; the live forecast
-  is not yet verified end to end. 617 tests pass.
+  is not yet verified end to end. 619 tests pass.
 
 Next, in this order:
 1. Try the tab "Should I spray?" once on the project PC with the live
