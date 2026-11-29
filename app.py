@@ -5,13 +5,16 @@ Start from the repository root with:
 
     streamlit run app.py
 
-Six tabs, each answering one question: which spray day loses least (the advisor), how much rain
-after spraying is dangerous (the risk calendar), is the copy of PRZM right, spring or autumn
-spraying, 45 years of French weather, and about/limits. Each tab starts with the answer; the detail is in fold-out boxes. A "high-loss day" is a day that loses at
-least a chosen share of the dose (not a fixed amount in g/ha). The app reads the models in `models/`
-and the result files in `docs/results/` (and `docs/figures/`) at run time; a missing or half-written
-result file shows a short "not available yet" note. The simulation data itself is not needed. The
-numbers come from a machine-learning copy (surrogate) of the PRZM model, not from field measurements.
+Seven tabs, each answering one question: should I spray and on which day (the farmer view, which
+gets the weather and the forecast itself from the public Open-Meteo service), which spray day loses
+least with my own weather table (the advisor), how much rain after spraying is dangerous (the risk
+calendar), is the copy of PRZM right, spring or autumn spraying, 45 years of French weather, and
+about/limits. Each tab starts with the answer; the detail is in fold-out boxes. A "high-loss day"
+is a day that loses at least a chosen share of the dose (not a fixed amount in g/ha). The app reads
+the models in `models/` and the result files in `docs/results/` (and `docs/figures/`) at run time; a
+missing or half-written result file shows a short "not available yet" note. The simulation data
+itself is not needed. Only the first tab needs the internet. The numbers come from a machine-learning
+copy (surrogate) of the PRZM model, not from field measurements.
 """
 
 from __future__ import annotations
@@ -24,6 +27,7 @@ import pandas as pd
 import streamlit as st
 
 from runoffwatch import appdata as ad
+from runoffwatch import weather as wx
 from runoffwatch.models import DEFAULT_SHARE_OF_DOSE_PCT, MODEL_FILES, SHARE_OF_DOSE_LIMITS_PCT
 from runoffwatch.whatif import (CN_SETS, compare_spray_days, example_weather, load_models, predict_days,
                                 prepare_weather, soil_settings)
@@ -32,9 +36,16 @@ st.set_page_config(page_title="RunoffWatch", layout="wide")
 SET = ad.model_set()
 EXAMPLE_FIRST_DAY = "2026-03-06"     # with the example weather: candidates before, during and after a storm
 NOT_YET = "Not available yet: {what} is missing or being rewritten. Reload the page later."
-TAB_ADVISOR, TAB_RISK, TAB_QUALITY, TAB_SEASON, TAB_FRANCE, TAB_ABOUT = TABS = [
-    "Pick a spray day", "Risk calendar", "Is the copy right?", "Spring or autumn?", "45 years of weather", "About"]
-LIMIT_KEYS = ("limit_advisor", "limit_risk", "limit_quality")      # the same high-loss limit, shown in three tabs
+TAB_FARMER, TAB_ADVISOR, TAB_RISK, TAB_QUALITY, TAB_SEASON, TAB_FRANCE, TAB_ABOUT = TABS = [
+    "Should I spray?", "Pick a spray day", "Risk calendar", "Is the copy right?", "Spring or autumn?",
+    "45 years of weather", "About"]
+# the same high-loss limit, shown in four tabs
+LIMIT_KEYS = ("limit_advisor", "limit_risk", "limit_quality", "limit_farmer")
+# The farmer view asks in plain words; these are the model inputs behind the answers.
+FARMER_SOILS = ["soaks in fast", "soaks in", "soaks in slowly", "stands or runs off"]     # lowest to highest curve number
+FARMER_SLOPES = {"flat": 1.0, "gently sloping": 3.0, "clearly sloping": 8.0}             # slope in percent
+FARMER_PLACE = "Orléans"          # where the page starts: a cereal region inside the area of the training runs
+FARMER_DAYS = 9                   # spray days compared, starting with the start day
 
 
 # --------------------------------------------------------------------------- #
@@ -102,7 +113,7 @@ def _copy_limit(src: str):
 
 
 def limit_picker(key: str, label: str) -> float:
-    """The high-loss limit as a share of the dose. Three tabs show it; changing one changes the others."""
+    """The high-loss limit as a share of the dose. Four tabs show it; changing one changes the others."""
     if st.session_state.get(key) not in SHARE_OF_DOSE_LIMITS_PCT:
         others = [st.session_state.get(k) for k in LIMIT_KEYS if k != key]
         st.session_state[key] = next((v for v in others if v in SHARE_OF_DOSE_LIMITS_PCT), DEFAULT_SHARE_OF_DOSE_PCT)
@@ -111,7 +122,171 @@ def limit_picker(key: str, label: str) -> float:
 
 
 # --------------------------------------------------------------------------- #
-# Tab 1: pick a spray day
+# Tab 1: should I spray? (the farmer view: it gets the weather itself)
+# --------------------------------------------------------------------------- #
+@st.cache_data(ttl=24 * 3600, show_spinner=False)
+def _places(name: str):
+    return wx.find_place(name)
+
+
+@st.cache_data(ttl=3600, show_spinner="Getting the weather ...")
+def _weather(latitude: float, longitude: float):
+    table = wx.fetch_daily(latitude, longitude)
+    info = dict(table.attrs)
+    table.attrs = {}                 # the cache cannot store them with the table; they travel beside it
+    return table, info, pd.Timestamp.now(tz="UTC")
+
+
+def status_strip(days: pd.DataFrame):
+    """One box per spray day, coloured and labelled with its status."""
+    c = colors()
+    fill = {"OK": "#0aac23", "Caution": "#fbb315", "Avoid": "#dc3c3d", "No forecast": c["muted"],
+            "Outside season": c["muted"]}
+    ink = {"OK": "#1a1a1a", "Caution": "#1a1a1a", "Avoid": "#ffffff"}
+    df = days.assign(ink=days["status"].map(lambda s: ink.get(s, c["line"])))
+    kinds = [k for k in ad.STATUSES if k in set(df["status"])]
+    x = alt.X("day:N", sort=list(df["day"]), title=None, scale=alt.Scale(paddingInner=0.08),
+              axis=alt.Axis(labelAngle=0, orient="top", domain=False, ticks=False, labelLimit=120))
+    tips = [alt.Tooltip("day:N", title="Spray day"), alt.Tooltip("status:N", title="Status"),
+            alt.Tooltip("loss:N", title="Expected loss"), alt.Tooltip("flagged:Q", title="High-loss days after it"),
+            alt.Tooltip("rain:Q", title="Rain in the days after (mm)", format=".0f")]
+    boxes = alt.Chart(df).mark_rect(cornerRadius=6).encode(
+        x=x, color=alt.Color("status:N", title=None, scale=alt.Scale(domain=kinds, range=[fill[k] for k in kinds]),
+                             legend=alt.Legend(orient="bottom")), tooltip=tips)
+    words = alt.Chart(df).mark_text(fontSize=14, fontWeight=600).encode(
+        x=x, text="status:N", color=alt.Color("ink:N", scale=None, legend=None), tooltip=tips)
+    return (boxes + words).properties(height=140)
+
+
+def rain_chart(weather: pd.DataFrame, start, today, days_before: int = 14):
+    """Rain before and after the start day: what was measured, and what is only forecast."""
+    c = colors()
+    w = weather.loc[pd.Timestamp(start) - pd.Timedelta(days=days_before):].rename_axis("date").reset_index()
+    w["kind"] = ["Forecast" if d >= today else "Measured" for d in w["date"]]
+    kinds = [k for k in ("Measured", "Forecast") if k in set(w["kind"])]
+    shade = {"Measured": c["muted"], "Forecast": c["cat"][0]}
+    bars = alt.Chart(w, height=170).mark_bar(cornerRadiusEnd=3).encode(
+        x=alt.X("date:T", title=None, axis=alt.Axis(format="%d %b", labelAngle=0)),
+        y=alt.Y("rain_mm:Q", title="Rain (mm per day)"),
+        color=alt.Color("kind:N", title=None, scale=alt.Scale(domain=kinds, range=[shade[k] for k in kinds]),
+                        legend=alt.Legend(orient="top")),
+        tooltip=[alt.Tooltip("date:T", title="Day", format="%a %d %b"), alt.Tooltip("kind:N", title="Rain is"),
+                 alt.Tooltip("rain_mm:Q", title="Rain (mm)", format=".1f"),
+                 alt.Tooltip("temp_c:Q", title="Mean temperature (°C)", format=".1f")])
+    mark = alt.Chart(pd.DataFrame({"date": [pd.Timestamp(start)]})).mark_rule(
+        strokeDash=[6, 4], strokeWidth=1.5, color=c["line"]).encode(x="date:T")
+    return bars + mark
+
+
+def tab_farmer(models, error):
+    intro("Should I spray, and on which day?",
+          "Say where the field is. The app gets the weather of the last weeks and the forecast itself, "
+          "and checks each of the next days.", "4, the spray-day advisor")
+    if models is None:
+        st.error(error)
+        return
+    meta = models["meta"]
+    a, b, c, d = st.columns([3, 3, 3, 2], gap="medium")
+    with a:
+        text = st.text_input("Where is the field?", value=FARMER_PLACE, key="farmer_place",
+                             help="A town, or latitude and longitude, for example 47.90, 1.90")
+    with b:
+        soil_word = st.selectbox("After rain, water on the field", FARMER_SOILS, index=2, key="farmer_soil")
+    with c:
+        slope_word = st.selectbox("The field is", list(FARMER_SLOPES), key="farmer_slope")
+    with d:
+        dose = dose_box(meta, key="dose_farmer")
+
+    try:
+        places = _places(text.strip())
+    except wx.WeatherError as e:
+        st.error(f"{e} You can still use the tab \"{TAB_ADVISOR}\" with your own weather table.")
+        return
+    if not places:
+        st.warning("No place with this name was found. Check the spelling, or type latitude and longitude, "
+                   "for example 47.90, 1.90.")
+        return
+    labels = [p["label"] for p in places]
+    place = places[labels.index(st.selectbox("Which place?", labels, key="farmer_which"))] if len(places) > 1 else places[0]
+    try:
+        weather, info, fetched = _weather(round(place["latitude"], 2), round(place["longitude"], 2))
+    except wx.WeatherError as e:
+        st.error(f"{e} You can still use the tab \"{TAB_ADVISOR}\" with your own weather table.")
+        return
+    today, last = pd.Timestamp(info["today"]), weather.index[-1]
+
+    with st.expander("Settings"):
+        e1, e2, e3 = st.columns(3, gap="large")
+        with e1:
+            earliest = (weather.index[0] + pd.Timedelta(days=30)).date()
+            start = pd.Timestamp(st.date_input("First day to check", value=today.date(), min_value=earliest,
+                                               max_value=today.date(), key="farmer_start",
+                                               help="Today, or an earlier day to see what would have happened."))
+        with e2:
+            horizon = st.slider("Days to add up after spraying", 3, 7, 7, key="farmer_horizon")
+        with e3:
+            limit = limit_picker(LIMIT_KEYS[3], "A high-loss day loses at least this share of the dose")
+    limit_gha = ad.limit_gha(limit, dose)
+
+    numbers = sorted(CN_SETS)
+    soil = soil_settings(slope_pct=FARMER_SLOPES[slope_word],
+                         cn_2=float(numbers[min(FARMER_SOILS.index(soil_word), len(numbers) - 1)]))
+    candidates = [day for day in pd.date_range(start, periods=FARMER_DAYS) if day in weather.index]
+    season = ad.in_spray_season(candidates, meta)
+    if not any(season):
+        st.error("**No answer for this time of year.** The models only know spraying in certain weeks:\n"
+                 + ad.spray_limits(meta).split("\n")[0].lstrip("- ")
+                 + "\n\nTo try the tool, open \"Settings\" and choose an earlier first day.")
+        return
+    table = compare_spray_days(weather, candidates, horizon, soil, models, rate_kgha=dose, high_loss_pct_of_dose=limit)
+    statuses = ad.day_statuses(table, limit_gha, season)
+    answer = ad.farmer_answer(table, statuses, horizon, today=today if start == today else None)
+    if start < today:
+        st.info(f"Looking back from {ad.fmt_day(start)}: the weather up to {ad.fmt_day(today - pd.Timedelta(days=1))} is "
+                "known, so this shows what would have happened, not a forecast.")
+    {"ok": st.success, "wait": st.warning, "caution": st.warning, "avoid": st.error,
+     "none": st.error}[answer["kind"]](answer["text"])
+
+    days = pd.DataFrame({
+        "day": [f"{pd.Timestamp(x):%a} {pd.Timestamp(x).day} {pd.Timestamp(x):%b}" for x in table["spray_date"]],
+        "status": statuses,
+        "loss": [f"{ad.fmt_gha(g)} ({ad.fmt_pct_small(p)} of the dose)" if s in ("OK", "Caution", "Avoid") else "no answer"
+                 for g, p, s in zip(table["predicted_loss_gha"], table["loss_pct_of_dose"], statuses)],
+        "flagged": table["high_loss_days"], "rain": table["rain_in_window_mm"]})
+    st.markdown("##### Day by day: if I spray on this day")
+    show(status_strip(days))
+    st.caption(f"OK: no day in the {horizon} days after spraying loses {ad.limit_text(limit, dose)} or more. "
+               "Caution: one day reaches half of that. Avoid: at least one day reaches it. "
+               "No forecast: the forecast ends before those days do.")
+    st.markdown("##### Rain at the field")
+    show(rain_chart(weather, start, today))
+    st.caption("The dashed line is the first day checked. Grey: measured. Blue: forecast. "
+               "A rain forecast beyond about five days is weak, so look again every day.")
+
+    with st.expander("The numbers behind each day"):
+        view = pd.DataFrame({"Spray day": [ad.fmt_day(x) for x in table["spray_date"]], "Status": statuses,
+                             "Expected loss (g/ha)": table["predicted_loss_gha"],
+                             "Share of the dose": table["loss_pct_of_dose"].map(ad.fmt_pct_small),
+                             "Rain in the days after (mm)": table["rain_in_window_mm"],
+                             "High-loss days after it": table["high_loss_days"],
+                             "Worst day": [ad.fmt_day(x) if x else "none" for x in table["worst_day"]]})
+        st.dataframe(view, hide_index=True, column_config={
+            "Expected loss (g/ha)": st.column_config.NumberColumn(format="%.3f"),
+            "Rain in the days after (mm)": st.column_config.NumberColumn(format="%.1f")})
+    for note in table.attrs["notes"]:
+        st.warning(note)
+    cell = (f"{info['grid_latitude']:.2f}, {info['grid_longitude']:.2f}"
+            if ad.number(info.get("grid_latitude")) is not None and ad.number(info.get("grid_longitude")) is not None
+            else "not stated")
+    st.caption(f"Place: {place['label']} (weather cell {cell}). Weather from {ad.fmt_day(weather.index[0])} to "
+               f"{ad.fmt_day(last)}, fetched {fetched:%d %b %Y %H:%M} UTC. {wx.SOURCE}. The place name and the "
+               "coordinates, rounded to about 1 km, are sent to that service.")
+    st.info("This is what the simulator PRZM would expect for Flufenacet on winter cereals, with the forecast as it "
+            "stands. It was not checked against field measurements and is not advice for a real spraying decision.")
+
+
+# --------------------------------------------------------------------------- #
+# Tab 2: pick a spray day
 # --------------------------------------------------------------------------- #
 def step_weather():
     with st.container(border=True):
@@ -159,16 +334,16 @@ def step_field() -> dict:
     return soil_settings(slope_pct=slope, h1_oc=oc, h1_sand=float(sand), h1_clay=float(clay), cn_2=float(cn))
 
 
-def dose_box(meta: dict) -> float:
+def dose_box(meta: dict, key: str = "dose_advisor") -> float:
     """The dose in kg/ha, limited to the doses the loaded models were trained on."""
     doses = ad.trained_doses(meta)
     low, high = doses[0], doses[-1]
     if low == high:                      # one dose only: nothing to choose
-        st.number_input("Dose (kg/ha)", value=low, disabled=True, format="%.2f")
+        st.number_input("Dose (kg/ha)", value=low, disabled=True, format="%.2f", key=key)
         st.caption(f"Fixed: the models were trained on one dose only ({low:g} kg/ha).")
         return low
     dose = st.number_input("Dose (kg/ha)", min_value=low, max_value=high, value=ad.default_dose(doses), step=0.01,
-                           format="%.2f")
+                           format="%.2f", key=key)
     st.caption(f"The models were trained on doses from {low:g} to {high:g} kg/ha.")
     return min(high, max(low, round(float(dose), 2)))
 
@@ -784,13 +959,14 @@ It learned from thousands of PRZM runs for real fields in France.
 #### How to use this app
 | Tab | The question it answers | What you do |
 |---|---|---|
-| {TAB_ADVISOR} | Which spray day loses the least pesticide? | Set weather, field and dose; read the green box and the bars |
+| {TAB_FARMER} | Should I spray, and on which day? | Type where the field is; the app gets the weather and the forecast itself |
+| {TAB_ADVISOR} | Which spray day loses the least pesticide? | The same with your own weather table and more soil settings |
 | {TAB_RISK} | How much rain after spraying is dangerous? | Read the rule of thumb and the table; choose spring or autumn |
 | {TAB_QUALITY} | How close is the copy to PRZM? | Read the cards; move the high-loss limit |
 | {TAB_SEASON} | Does it matter when in the year you spray? | Read the cards and the bar chart |
 | {TAB_FRANCE} | What would 45 years of real weather have done? | Choose the spray day of the scenario |
 
-Only the first tab computes something new. The other tabs show results that were computed before.
+Only the first two tabs compute something new. The other tabs show results that were computed before.
 
 #### The four project tasks
 | Task | What it does | Where in the app |
@@ -798,7 +974,7 @@ Only the first tab computes something new. The other tabs show results that were
 | 1. Data check | Find the simulations that are broken and keep only trusted ones | This tab (numbers below) |
 | 2. High-loss days | Warn of days that lose a large share of the dose, and explain them | "{TAB_RISK}", "{TAB_QUALITY}" (alarms), "{TAB_SEASON}" |
 | 3. Fast copy of PRZM | Predict daily runoff and pesticide loss | "{TAB_QUALITY}", "{TAB_FRANCE}" |
-| 4. Spray-day advisor | Compare candidate spray days for one field | "{TAB_ADVISOR}" |
+| 4. Spray-day advisor | Compare candidate spray days for one field | "{TAB_FARMER}", "{TAB_ADVISOR}" |
 
 #### What is a high-loss day?
 A day on which the field loses at least a chosen share of the dose, {ad.fmt_pct_small(DEFAULT_SHARE_OF_DOSE_PCT)} to start with.
@@ -814,6 +990,9 @@ Which share is serious depends on the compound. No value in this app is an offic
 - Weak on the most extreme rain days (80 mm or more in a day).
 - Some settings of the simulator are still to be confirmed by the model owner in Landau.
 - The advisor was not tested as a decision tool with farmers or advisers.
+- "{TAB_FARMER}" depends on a weather forecast. A rain forecast beyond about five days is weak, and the app
+  shows one forecast, not a range. It needs the internet: the place name and the coordinates, rounded to
+  about 1 km, are sent to the weather service Open-Meteo.
 - Everything copies a model; nothing here is a field measurement.
 """)
     st.markdown("#### Loaded models")
@@ -837,7 +1016,8 @@ def main():
     st.markdown("A fast machine-learning copy of the pesticide-runoff simulator PRZM. "
                 "Each tab answers one question; start with the first.")
     models, error = get_models()
-    pages = [lambda: tab_advisor(models, error), tab_risk, tab_quality, tab_spray_date, tab_france,
+    pages = [lambda: tab_farmer(models, error), lambda: tab_advisor(models, error), tab_risk, tab_quality,
+             tab_spray_date, tab_france,
              lambda: tab_about(models)]              # same order as TABS
     for tab, page in zip(st.tabs(TABS), pages):
         with tab:
