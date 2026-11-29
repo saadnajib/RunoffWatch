@@ -148,7 +148,7 @@ pip install -e ".[dev,app]"
 python -m pytest -q
 ```
 
-With PyTorch installed you should see `603 passed`. Without PyTorch the LSTM tests are skipped
+With PyTorch installed you should see `617 passed`. Without PyTorch the LSTM tests are skipped
 and show as `skipped`; that is fine.
 
 **Step 5. Ask the model a question.** This compares 7 possible spray days for a made-up weather example.
@@ -170,11 +170,12 @@ streamlit run app.py
 ```
 
 (If you did step 3, the first command is already done.) Your browser opens the app. It has
-six tabs. Each tab answers one question, starts with the answer and names the project task it
+seven tabs. Each tab answers one question, starts with the answer and names the project task it
 belongs to; details are in fold-out boxes.
 
 | Tab | What it does |
 |---|---|
+| Should I spray? | Task 4, the farmer view: type a town, say how water behaves on the field and the slope; the tab gets the rain of the last days and the forecast itself, checks nine spray days and says "spray today" or "wait" (needs the internet) |
 | Pick a spray day | Task 4, the advisor: which spray day loses the least pesticide? Set weather, field and spraying in three steps; a green box names the best and the worst day |
 | Risk calendar | Task 2: how much rain after spraying is dangerous? PRZM's own results: the chance that a rain day is a high-loss day, by rain on the day and time since spraying, and by month, for spring or autumn spraying |
 | Is the copy right? | Tasks 3 and 2: does the copy get the amounts right, does it warn on the right days, and how fast is it |
@@ -186,11 +187,18 @@ In the app a high-loss day is a day on which the field loses at least a chosen s
 (start value 0.1 %, adjustable from 0.01 to 0.5 %). The 0.1 % is our own starting value, not an
 official limit.
 
-The dose box in the first tab only takes doses the models were trained on (0.24 to 2.4 kg/ha
-for the current models).
+The dose box in the tabs "Should I spray?" and "Pick a spray day" only takes doses the models
+were trained on (0.24 to 2.4 kg/ha for the current models).
 
-The app reads only the models and result tables that are in the repository. No simulation data
-is needed. Stop it with `Ctrl+C` in the terminal.
+The first tab, "Should I spray?", needs the internet: it sends the place name you type and the
+coordinates rounded to two decimals (about 1 km) to the public weather service Open-Meteo, and
+nothing else. All other tabs work offline. Outside the spray season (for example in winter after
+about 10 December) the first tab gives no answer; open "Settings" there and choose an earlier first
+day to look back. The live forecast has not yet been tried end to end (see
+docs/PROJECT_HANDOFF.md, section 7.1).
+
+Apart from the weather of the first tab, the app reads only the models and result tables that are
+in the repository. No simulation data is needed. Stop it with `Ctrl+C` in the terminal.
 
 On Windows: if the app stopped at start with many lines "Model format error, expect a tree here",
 your copy has the model files with Windows line ends. This is fixed since 26 Nov 2026; run
@@ -482,14 +490,16 @@ report for one single run.
 | `runoffwatch/quality.py` | Task 1: which results can be trusted (envelope rule, Isolation Forest, causes) |
 | `runoffwatch/features.py` | One row per rain day: weather, spray history and soil inputs |
 | `runoffwatch/models.py` | Surrogate (runoff x concentration), high-loss classifier, baselines, evaluation |
-| `runoffwatch/whatif.py`, `app.py` | Spray-day advisor (library and command line; high-loss limit as a share of the dose) and the six-tab Streamlit app |
+| `runoffwatch/whatif.py`, `app.py` | Spray-day advisor (library and command line; high-loss limit as a share of the dose) and the seven-tab Streamlit app |
+| `runoffwatch/weather.py` | Place search and weather (last days and forecast) from Open-Meteo for the tab "Should I spray?"; standard library only |
 | `runoffwatch/figures.py`, `report.py` | Figures and single-run report |
 | `models/` | Trained models (LightGBM text files, 2 MB) |
 | `docs/figures/`, `docs/results/` | Figures and result tables used in the reports |
 | `runoffwatch/lstm.py` | Second surrogate: an LSTM, compared with the trees |
 | `runoffwatch/longrun.py` | Surrogate on 45 years of Agri4Cast weather for France |
 | `runoffwatch/design.py` | Generator for new simulation runs (run files and task archives) |
-| `tests/` | 603 tests on synthetic run folders (no project data in git) |
+| `tests/` | 617 tests on synthetic run folders (no project data in git) |
+| `tests/test_weather.py` | Tests of the weather module; they never use the network (made-up answers) |
 | `runoffwatch/pipeline.py`, `plots.py`, `przm_spikes.py`, `examples/` | Earlier exploration code, kept for reference |
 
 Code and documents were written with the help of an AI assistant (Claude).

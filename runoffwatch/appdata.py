@@ -207,6 +207,112 @@ def season_means(by_date: pd.DataFrame) -> dict:
 
 
 # --------------------------------------------------------------------------- #
+# The farmer view: a status for every spray day and the answer in one sentence
+# --------------------------------------------------------------------------- #
+STATUSES = ["OK", "Caution", "Avoid", "No forecast", "Outside season"]
+CAUTION_SHARE = 0.5           # "Caution": the worst day after spraying reaches this share of the high-loss limit
+
+
+def in_spray_season(dates, meta: dict | None, tolerance_days: int = 10) -> list[bool]:
+    """For each date: was a training run sprayed within `tolerance_days` of this day of the year?
+
+    The models only know spraying in the windows of the training runs. A date far from them gets no
+    answer in the farmer view. Models that only know 1 March count February to April (as `check_inputs`).
+    """
+    seen = dig(meta, "trained_on", "spray_days_seen") or [60, 61]
+    seen = sorted(int(d) for d in seen)
+    out = []
+    for d in pd.to_datetime(list(dates)):
+        if len(seen) <= 2:
+            out.append(d.month in (2, 3, 4))
+        else:
+            out.append(min(abs(d.dayofyear - x) for x in seen) <= tolerance_days)
+    return out
+
+
+def day_statuses(table: pd.DataFrame, limit_gha: float, in_season=None) -> list[str]:
+    """One of STATUSES for every row of `compare_spray_days`.
+
+    Outside season: the models do not know spraying at this time of year.
+    No forecast:    the weather table ends before the days after this spray day do.
+    Avoid:          at least one day after spraying reaches the high-loss limit.
+    Caution:        no such day, but the worst day reaches half the limit.
+    OK:             everything else.
+    """
+    in_season = [True] * len(table) if in_season is None else list(in_season)
+    out = []
+    for row, ok in zip(table.itertuples(index=False), in_season):
+        if not ok:
+            out.append("Outside season")
+        elif pd.isna(row.rank):
+            out.append("No forecast")
+        elif row.high_loss_days >= 1:
+            out.append("Avoid")
+        elif row.worst_day_loss_gha >= CAUTION_SHARE * limit_gha:
+            out.append("Caution")
+        else:
+            out.append("OK")
+    return out
+
+
+def farmer_answer(table: pd.DataFrame, statuses, horizon: int, today=None) -> dict:
+    """The farmer view's answer: {"kind": "ok" | "wait" | "caution" | "avoid" | "none", "text": two or three sentences}.
+
+    Among the OK days the earliest is named first, because a forecast for the next days is more
+    reliable than one for next week; the day with the lowest predicted loss is added if it is another.
+    "wait": there is an OK day, but it is not the first day checked.
+    `today`: if given, that day is called "today" and the next one "tomorrow".
+    """
+    t = table.assign(status=list(statuses)).sort_values("spray_date")
+    today = None if today is None else pd.Timestamp(today).date()
+
+    def name(d) -> str:
+        day = pd.Timestamp(d).date()
+        if today is not None and day == today:
+            return f"today ({fmt_day(d)})"
+        if today is not None and (day - today).days == 1:
+            return f"tomorrow ({fmt_day(d)})"
+        return fmt_day(d)
+
+    def on(d) -> str:                      # "today (...)", "tomorrow (...)" or "on Thu 3 Dec 2026"
+        text = name(d)
+        return text if text.startswith(("today", "tomorrow")) else f"on {text}"
+
+    def loss(row) -> str:
+        share = "less than 0.001%" if row.loss_pct_of_dose == 0 and row.predicted_loss_gha > 0 else fmt_pct_small(row.loss_pct_of_dose)
+        return f"{fmt_gha(row.predicted_loss_gha)} ({share} of the dose)"
+
+    ok, caution, avoid = (t[t["status"] == s] for s in ("OK", "Caution", "Avoid"))
+    n = int(t["status"].isin(["OK", "Caution", "Avoid"]).sum())
+    if len(ok):
+        first, best = ok.iloc[0], ok.sort_values(["predicted_loss_gha", "spray_date"]).iloc[0]
+        if first.spray_date == t.iloc[0].spray_date:
+            kind = "ok"
+            text = (f"**You can spray {name(first.spray_date)}.** In the {horizon} days after it the expected loss is "
+                    f"{loss(first)}, and no day reaches the high-loss limit.")
+        else:
+            kind = "wait"
+            text = (f"**Wait: the first good day is {name(first.spray_date)}.** Spraying earlier is followed by a day "
+                    f"near or above the high-loss limit. If you spray {on(first.spray_date)}, the expected loss in the "
+                    f"{horizon} days after it is {loss(first)}.")
+        if best.spray_date != first.spray_date and best.predicted_loss_gha < first.predicted_loss_gha:
+            text += f" The lowest loss is expected if you spray {on(best.spray_date)}: {loss(best)}."
+        return {"kind": kind, "text": text}
+    if len(caution):
+        best = caution.sort_values(["predicted_loss_gha", "spray_date"]).iloc[0]
+        return {"kind": "caution", "text": (
+            f"**No clearly safe day among the {n} days checked.** The least risky is to spray {on(best.spray_date)}: "
+            f"expected loss {loss(best)} in the {horizon} days after it. One day comes close to the high-loss limit.")}
+    if len(avoid):
+        best = avoid.sort_values(["predicted_loss_gha", "spray_date"]).iloc[0]
+        return {"kind": "avoid", "text": (
+            f"**Wait if you can.** Each of the {n} days checked is followed by a high-loss day within {horizon} days. "
+            f"The least bad is to spray {on(best.spray_date)}: expected loss {loss(best)}.")}
+    return {"kind": "none", "text": "**No answer.** The forecast is too short for the days after spraying, "
+                                    "or the days lie outside the spray season the models know."}
+
+
+# --------------------------------------------------------------------------- #
 # Risk calendar
 # --------------------------------------------------------------------------- #
 RISK_RAIN = ["1-5", "5-10", "10-20", "20-30", "30-50", "50+"]                           # rain on the day, mm

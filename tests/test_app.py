@@ -10,6 +10,7 @@ import pandas as pd
 import pytest
 
 from runoffwatch import appdata as ad
+from runoffwatch import weather as wx
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = str(ROOT / "app.py")
@@ -169,6 +170,50 @@ def risk_table() -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def spray_table(rows) -> pd.DataFrame:
+    """Rows of `compare_spray_days`: (day in March 2026, loss g/ha, high-loss days, loss on the worst day, ranked?)."""
+    return pd.DataFrame([{"spray_date": pd.Timestamp(2026, 3, d).date(), "predicted_loss_gha": loss,
+                          "loss_pct_of_dose": 100 * loss / 2400, "high_loss_days": high, "worst_day_loss_gha": worst,
+                          "rank": 1 if ranked else pd.NA} for d, loss, high, worst, ranked in rows])
+
+
+def test_in_spray_season():
+    meta = {"trained_on": {"spray_days_seen": list(range(46, 122)) + list(range(274, 336))}}     # 15 Feb-30 Apr, Oct-Nov
+    days = ["2026-02-01", "2026-02-10", "2026-03-15", "2026-05-10", "2026-05-12", "2026-07-01", "2026-12-11", "2026-12-20"]
+    assert ad.in_spray_season(days, meta) == [False, True, True, True, False, False, True, False]   # ten days of slack
+    assert ad.in_spray_season(["2026-01-31", "2026-03-01", "2026-04-30", "2026-05-01"], {"trained_on": {}}) == [
+        False, True, True, False]                                    # models that only know 1 March: February to April
+    assert ad.in_spray_season([], meta) == []
+
+
+def test_day_statuses_and_farmer_answer():
+    limit = 2.4                                                      # 0.1 % of 2.4 kg/ha, in g/ha
+    t = spray_table([(6, 9.0, 2, 5.0, True), (7, 1.5, 0, 1.3, True), (8, 0.8, 0, 0.5, True), (9, 0.2, 0, 0.1, True),
+                     (10, 0.1, 0, 0.1, False)])
+    st = ad.day_statuses(t, limit)
+    assert st == ["Avoid", "Caution", "OK", "OK", "No forecast"]     # 1.3 g/ha reaches half the limit, 0.5 does not
+    assert ad.day_statuses(t, limit, in_season=[True, True, False, True, True])[2] == "Outside season"
+    a = ad.farmer_answer(t, st, 7, today="2026-03-07")
+    assert a["kind"] == "wait"                                       # the first day checked is not a good one
+    assert "Wait: the first good day is tomorrow (Sun 8 Mar 2026)." in a["text"]       # the earliest OK day comes first ...
+    assert "If you spray tomorrow (Sun 8 Mar 2026), the expected loss in the 7 days after it is 0.80 g/ha" in a["text"]
+    assert "lowest loss is expected if you spray on Mon 9 Mar 2026" in a["text"]      # ... the best one second
+    plain = ad.farmer_answer(t, st, 7)["text"]                       # looking back: plain dates only
+    assert "today" not in plain and "tomorrow" not in plain and "first good day is Sun 8 Mar 2026" in plain
+    only = spray_table([(8, 0.8, 0, 0.5, True)])
+    b = ad.farmer_answer(only, ["OK"], 7, today="2026-03-08")
+    assert b["kind"] == "ok" and "lowest loss" not in b["text"]
+    assert "You can spray today (Sun 8 Mar 2026)." in b["text"]
+    tiny = spray_table([(8, 0.0004, 0, 0.0004, True)]).assign(loss_pct_of_dose=0.0)    # rounds to zero, but is not zero
+    assert "less than 0.001 g/ha (less than 0.001% of the dose)" in ad.farmer_answer(tiny, ["OK"], 7)["text"]
+    c = ad.farmer_answer(t.iloc[:2], st[:2], 7)
+    assert c["kind"] == "caution" and "No clearly safe day among the 2 days checked" in c["text"]
+    assert "least risky is to spray on Sat 7 Mar 2026" in c["text"]
+    v = ad.farmer_answer(t.iloc[:1], st[:1], 5)
+    assert v["kind"] == "avoid" and "Wait if you can." in v["text"] and "within 5 days" in v["text"]
+    assert ad.farmer_answer(t.iloc[4:], st[4:], 7)["kind"] == "none"
+
+
 def test_risk_grid_and_rule_of_thumb():
     t = risk_table()
     assert ad.sprayed_options(t) == {"All sprayings": "all", "Spring (Feb-Apr)": "spring (Feb-Apr)"}
@@ -191,19 +236,62 @@ def test_risk_grid_and_rule_of_thumb():
 # --------------------------------------------------------------------------- #
 # The app itself (in-process, no browser)
 # --------------------------------------------------------------------------- #
+def fake_weather(start: str = "2026-01-01") -> pd.DataFrame:
+    """What the weather service would send: 92 past days, today and 15 forecast days (made up, no network)."""
+    from runoffwatch.whatif import example_weather
+    w = example_weather(start=start, days=wx.PAST_DAYS + wx.FORECAST_DAYS)[["rain_mm", "temp_c"]]
+    w.attrs.update({"today": w.index[wx.PAST_DAYS], "grid_latitude": 47.89, "grid_longitude": 1.89,
+                    "elevation_m": 110.0, "timezone": "Europe/Paris"})
+    return w
+
+
+@pytest.fixture(autouse=True)
+def no_network(monkeypatch):
+    """The app's first tab asks a weather service. Tests never do: they get a made-up answer.
+
+    `calls` collects what the app asked for; a test can swap `find` and `fetch` for other answers."""
+    calls = {"find": [], "fetch": [],
+             "find_answer": lambda name: [{"label": "Orléans, Centre-Val de Loire, France", "latitude": 47.90248,
+                                           "longitude": 1.90407, "country_code": "FR"}],
+             "fetch_answer": lambda lat, lon: fake_weather()}
+
+    def find(name, *a, **k):
+        calls["find"].append(name)
+        return calls["find_answer"](name)
+
+    def fetch(lat, lon, *a, **k):
+        calls["fetch"].append((lat, lon))
+        return calls["fetch_answer"](lat, lon)
+
+    monkeypatch.setattr(wx, "find_place", find)
+    monkeypatch.setattr(wx, "fetch_daily", fetch)
+    try:
+        import streamlit as st
+        st.cache_data.clear()                        # the app keeps the weather for an hour
+    except ImportError:
+        pass
+    return calls
+
+
 def run_app(cwd: Path, monkeypatch):
     """Run app.py in-process with `cwd` as the working directory (skipped without streamlit)."""
     pytest.importorskip("streamlit")
     pytest.importorskip("lightgbm")
     from streamlit.testing.v1 import AppTest
+    import streamlit as st
+    st.cache_data.clear()                            # the app keeps places and weather; every start asks afresh
     monkeypatch.chdir(cwd)
     at = AppTest.from_file(APP, default_timeout=120)
     return at.run()
 
 
+def by_label(widgets, label):
+    return next(w for w in widgets if w.label == label)
+
+
 def texts(at) -> str:
     parts = ([m.value for m in at.markdown] + [c.value for c in at.caption] + [i.value for i in at.info]
-             + [x.value for x in at.success])
+             + [x.value for x in at.success] + [x.value for x in at.warning])
     return "\n".join(str(p) for p in parts)
 
 
@@ -218,8 +306,8 @@ needs_models = pytest.mark.skipif(not (ROOT / "models/meta.json").exists(), reas
 def test_app_with_repo_files(monkeypatch):
     at = run_app(ROOT, monkeypatch)
     assert not at.exception, [e.value for e in at.exception]
-    assert [t.label for t in at.tabs] == ["Pick a spray day", "Risk calendar", "Is the copy right?", "Spring or autumn?",
-                                         "45 years of weather", "About"]
+    assert [t.label for t in at.tabs] == ["Should I spray?", "Pick a spray day", "Risk calendar", "Is the copy right?",
+                                         "Spring or autumn?", "45 years of weather", "About"]
     body = texts(at)
     assert "Project task: 4, the spray-day advisor." in body        # every tab names its project task
     assert "1 g/ha or more" not in body                             # the limit is a share of the dose now
@@ -241,12 +329,12 @@ def test_app_with_repo_files(monkeypatch):
         {s.key: s for s in at.select_slider if s.key}["limit_quality"].set_value(0.1).run()
         assert at.session_state["limit_advisor"] == 0.1 and at.session_state["limit_risk"] == 0.1
     # change inputs and run again
-    at.slider[0].set_value(8.0).run()
+    by_label(at.slider, "Slope (%)").set_value(8.0).run()
     assert not at.exception
     if not errors(at):
         slider = {s.label: s for s in at.slider}
         slider["Number of candidate days"].set_value(14).run()
-        at.date_input[0].set_value(pd.Timestamp("2026-03-20").date()).run()   # late in the example weather
+        by_label(at.date_input, "First day you could spray").set_value(pd.Timestamp("2026-03-20").date()).run()   # late
         assert not at.exception
         assert any("not ranked" in str(w.value) for w in at.warning)     # windows past the end of the weather
         day = next(s for s in at.selectbox if s.label == "Spray day to look at")
@@ -257,8 +345,8 @@ def test_app_with_repo_files(monkeypatch):
     assert "Upload a file to continue" in texts(at)
 
 
-def dose_box(at):
-    return next(n for n in at.number_input if n.label == "Dose (kg/ha)")
+def dose_box(at, key="dose_advisor"):
+    return next(n for n in at.number_input if n.key == key)
 
 
 @needs_models
@@ -305,6 +393,63 @@ def test_dose_box_follows_the_meta_file(tmp_path, monkeypatch, doses, value, dis
         assert f"You spray {1000 * value:,.0f} g/ha" in body
     else:
         assert (box.min, box.max) == (doses[0], doses[-1])
+
+
+@needs_models
+def test_farmer_tab_gives_an_answer_from_fetched_weather(monkeypatch, no_network):
+    """Place in, answer out: the app looks up the place, gets the weather itself and names a spray day."""
+    at = run_app(ROOT, monkeypatch)
+    assert not at.exception, [e.value for e in at.exception]
+    if errors(at):                                   # models mid-rewrite
+        return
+    assert no_network["find"] == ["Orléans"] and no_network["fetch"] == [(47.9, 1.9)]      # coordinates rounded to 0.01
+    body = texts(at)
+    assert "Should I spray, and on which day?" in body
+    answers = [str(x.value) for x in [*at.success, *at.warning, *at.error]]
+    assert any(a.startswith(("**You can spray", "**Wait: the first good day", "**No clearly safe day", "**Wait if you can"))
+               for a in answers), answers
+    assert "Weather data by Open-Meteo.com" in body and "Place: Orléans, Centre-Val de Loire, France" in body
+    assert "not advice for a real spraying decision" in body
+    assert "Looking back" not in body
+    # an earlier first day: what would have happened, said plainly
+    start = by_label(at.date_input, "First day to check")
+    assert start.value == pd.Timestamp("2026-04-03").date()                              # today in the made-up weather
+    start.set_value(pd.Timestamp("2026-03-06").date()).run()
+    assert not at.exception
+    assert "Looking back from Fri 6 Mar 2026" in texts(at)
+    # the limit here is the same setting as in the other tabs; the dose is limited like in the advisor
+    {s.key: s for s in at.select_slider if s.key}["limit_farmer"].set_value(0.5).run()
+    assert at.session_state["limit_advisor"] == 0.5 and at.session_state["limit_risk"] == 0.5
+    box = dose_box(at, "dose_farmer")
+    assert (box.min, box.max) == (dose_box(at).min, dose_box(at).max)
+    assert no_network["fetch"] == [(47.9, 1.9)]                                          # one request, then kept
+
+
+@needs_models
+def test_farmer_tab_says_what_is_wrong_and_the_other_tabs_still_work(monkeypatch, no_network):
+    def tabs_fine(at):
+        assert not at.exception, [e.value for e in at.exception]
+        assert len(at.tabs) == 7 and "Lowest predicted loss: spraying on" in texts(at)   # the advisor tab still answers
+
+    def busy(lat, lon):
+        raise wx.WeatherError("The weather service is busy.")
+
+    no_network["fetch_answer"] = busy
+    at = run_app(ROOT, monkeypatch)
+    tabs_fine(at)
+    assert any("The weather service is busy." in e and "Pick a spray day" in e for e in errors(at))
+
+    no_network["find_answer"] = lambda name: []                      # a place nobody knows
+    at = run_app(ROOT, monkeypatch)
+    tabs_fine(at)
+    assert "No place with this name was found." in texts(at) and not errors(at)
+
+    # midsummer: the models know no spraying then, so there is no answer and a way out is named
+    no_network["find_answer"] = lambda name: [{"label": "47.90, 1.90", "latitude": 47.9, "longitude": 1.9, "country_code": None}]
+    no_network["fetch_answer"] = lambda lat, lon: fake_weather("2026-04-20")              # today = 21 July 2026
+    at = run_app(ROOT, monkeypatch)
+    tabs_fine(at)
+    assert any("No answer for this time of year." in e and "choose an earlier first day" in e for e in errors(at))
 
 
 @needs_models
