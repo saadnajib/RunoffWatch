@@ -444,6 +444,18 @@ def test_farmer_tab_says_what_is_wrong_and_the_other_tabs_still_work(monkeypatch
     tabs_fine(at)
     assert "No place with this name was found." in texts(at) and not errors(at)
 
+    # the service had no rain value for two past days: the answer comes, with a note that they count as dry
+    def with_holes(lat, lon):
+        w = fake_weather()
+        w.attrs["days_without_rain"] = [pd.Timestamp("2026-03-20"), pd.Timestamp("2026-03-21")]
+        return w
+
+    no_network["find_answer"] = lambda name: [{"label": "47.90, 1.90", "latitude": 47.9, "longitude": 1.9, "country_code": None}]
+    no_network["fetch_answer"] = with_holes
+    at = run_app(ROOT, monkeypatch)
+    tabs_fine(at)
+    assert "no rain value for 2 of the past days (Fri 20 Mar 2026 to Sat 21 Mar 2026)" in texts(at) and not errors(at)
+
     # midsummer: the models know no spraying then, so there is no answer and a way out is named
     no_network["find_answer"] = lambda name: [{"label": "47.90, 1.90", "latitude": 47.9, "longitude": 1.9, "country_code": None}]
     no_network["fetch_answer"] = lambda lat, lon: fake_weather("2026-04-20")              # today = 21 July 2026

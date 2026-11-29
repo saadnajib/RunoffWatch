@@ -33,6 +33,8 @@ SOURCE = "Weather data by Open-Meteo.com"
 PAST_DAYS = 92            # the most the forecast service gives; enough to look back over a whole spray season
 SHORT_PAST_DAYS = 45      # asked for when the service refuses the long look back
 FORECAST_DAYS = 16        # the most the forecast service gives
+MIN_PAST_DAYS = 30        # the models look at the rain of the last 30 days
+MAX_GAP_DAYS = 3          # a hole in the past of up to this many days is bridged
 
 
 class WeatherError(RuntimeError):
@@ -99,12 +101,21 @@ def find_place(name: str, count: int = 5, timeout: float = 15) -> list[dict]:
     return out
 
 
-def parse_daily(payload: dict, past_days: int) -> pd.DataFrame:
-    """The service's answer as a daily table (index `date`; rain_mm, temp_c).
+def parse_daily(payload: dict, past_days: int, min_past_days: int | None = None) -> pd.DataFrame:
+    """The service's answer as a daily table without gaps (index `date`; rain_mm, temp_c).
 
-    Days at the end for which the forecast is not complete yet are cut off. A gap in the middle is an
-    error: the models need every day. `.attrs["today"]` is the first forecast day at the place.
+    The service does not always have every day. What is done about it:
+
+    * the forecast ends at the first day that is not complete;
+    * short holes in the past (up to MAX_GAP_DAYS days) are bridged: the temperature is drawn between
+      its neighbours, and days without a rain value count as dry. Those days are listed in
+      `.attrs["days_without_rain"]`, so the app can say so;
+    * a longer hole in the past is where the table starts.
+
+    The models need `min_past_days` (default MIN_PAST_DAYS) complete days before today; with fewer,
+    WeatherError says how many there are. `.attrs["today"]` is the first forecast day at the place.
     """
+    min_past_days = MIN_PAST_DAYS if min_past_days is None else min_past_days
     daily = payload.get("daily") if isinstance(payload, dict) else None
     try:
         table = pd.DataFrame({"rain_mm": pd.to_numeric(pd.Series(daily["precipitation_sum"]), errors="coerce"),
@@ -114,15 +125,39 @@ def parse_daily(payload: dict, past_days: int) -> pd.DataFrame:
         raise WeatherError("The weather service sent an answer without daily rain and temperature.") from None
     if len(table) <= past_days:
         raise WeatherError("The weather service sent no forecast days.")
+    if (table.index[-1] - table.index[0]).days != len(table) - 1 or not table.index.is_monotonic_increasing:
+        raise WeatherError("The weather service sent a table in which calendar days are missing.")
     today = table.index[past_days]
-    complete = table.notna().all(axis=1)
-    table = table.loc[:complete[complete].index.max()] if complete.any() else table.iloc[:0]
-    if table.empty or table.isna().any().any() or table.index[-1] < today:
-        raise WeatherError("The weather service sent a table with missing days.")
-    if (table.index[-1] - table.index[0]).days != len(table) - 1:
-        raise WeatherError("The weather service sent a table with missing days.")
-    table["rain_mm"] = table["rain_mm"].clip(lower=0)
+    # short holes in the temperature are harmless: draw a line between the neighbours
+    table["temp_c"] = table["temp_c"].interpolate(limit=MAX_GAP_DAYS, limit_area="inside")
+    ok = table.notna().all(axis=1).to_numpy()
+    if not ok[past_days]:
+        raise WeatherError("The weather service sent no forecast for today.")
+    end = past_days
+    while end + 1 < len(table) and ok[end + 1]:                 # the forecast ends at the first incomplete day
+        end += 1
+    start, dry, i = past_days, [], past_days - 1
+    while i >= 0:                                               # walk back from yesterday
+        if ok[i]:
+            start, i = i, i - 1
+            continue
+        j = i
+        while j >= 0 and not ok[j]:
+            j -= 1
+        hole = table.iloc[j + 1:i + 1]
+        if j < 0 or i - j > MAX_GAP_DAYS or hole["temp_c"].isna().any():
+            break                                               # a long hole, or the start of what the service has
+        dry += list(hole.index)
+        i = j
+    n_past = past_days - start
+    if n_past < min_past_days:
+        missing = int((~ok[:past_days]).sum())
+        raise WeatherError(f"The weather service has only {n_past} complete days before today at this place "
+                           f"({missing} of {past_days} past days lack rain or temperature); {min_past_days} are needed.")
+    table = table.iloc[start:end + 1].copy()
+    table["rain_mm"] = table["rain_mm"].fillna(0.0).clip(lower=0)
     table.attrs["today"] = today
+    table.attrs["days_without_rain"] = sorted(dry)
     return table
 
 

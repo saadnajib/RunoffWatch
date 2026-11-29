@@ -21,30 +21,61 @@ def payload(days=10, past=6, rain=None, temp=None, start="2026-03-01"):
 
 def test_parse_daily_makes_a_daily_table_and_knows_today():
     data, past = payload()
-    t = wx.parse_daily(data, past)
+    t = wx.parse_daily(data, past, min_past_days=6)
     assert list(t.columns) == ["rain_mm", "temp_c"] and len(t) == 10 and t.index.name == "date"
     assert t.index[0] == pd.Timestamp("2026-03-01") and t.attrs["today"] == pd.Timestamp("2026-03-07")
     assert t["rain_mm"].tolist()[:4] == [0.0, 1.0, 2.0, 0.0] and t["temp_c"].iloc[-1] == 14.0
+    assert t.attrs["days_without_rain"] == []
+    data, past = payload(rain=[-0.1] + [1.0] * 9)
+    assert wx.parse_daily(data, past, min_past_days=6)["rain_mm"].min() == 0.0      # no negative rain
 
 
-def test_parse_daily_cuts_unfinished_forecast_days_and_refuses_gaps():
+def test_parse_daily_ends_the_forecast_at_the_first_incomplete_day():
     data, past = payload(rain=[0, 1, 2, 0, 1, 2, 0, 1, None, None], temp=[5.0] * 9 + [None])
-    t = wx.parse_daily(data, past)
+    t = wx.parse_daily(data, past, min_past_days=6)
     assert len(t) == 8 and t.index[-1] == pd.Timestamp("2026-03-08")          # the two unfinished days are gone
-    data, past = payload(rain=[0, 1, None, 0, 1, 2, 0, 1, 2, 0])              # a hole in the middle
-    with pytest.raises(wx.WeatherError, match="missing days"):
-        wx.parse_daily(data, past)
+    data, past = payload(days=12, rain=[0, 1, 2, 0, 1, 2, 0, 1, None, 3, 4, 5])
+    assert wx.parse_daily(data, past, min_past_days=6).index[-1] == pd.Timestamp("2026-03-08")   # nothing after a hole
     data, past = payload(rain=[0, 1, 2, 0, 1, 2] + [None] * 4)                # nothing from today on
-    with pytest.raises(wx.WeatherError, match="missing days"):
-        wx.parse_daily(data, past)
+    with pytest.raises(wx.WeatherError, match="no forecast for today"):
+        wx.parse_daily(data, past, min_past_days=6)
     data, past = payload(days=6, past=6)
     with pytest.raises(wx.WeatherError, match="no forecast days"):
         wx.parse_daily(data, past)
     for bad in ({}, {"daily": {"time": ["2026-03-01"]}}, None, {"daily": None}):
         with pytest.raises(wx.WeatherError, match="without daily rain and temperature"):
             wx.parse_daily(bad, 0)
-    data, past = payload(rain=[-0.1] + [1.0] * 9)
-    assert wx.parse_daily(data, past)["rain_mm"].min() == 0.0                 # no negative rain
+
+
+def test_parse_daily_bridges_short_holes_in_the_past_and_says_which_days():
+    """What the live service did on the first try: some past days had no value."""
+    rain = [1.0] * 40
+    temp = [float(i) for i in range(40)]
+    rain[10] = rain[11] = None               # two days without rain: counted as dry, and reported
+    temp[20] = None                          # one day without temperature: drawn between its neighbours
+    rain[25], temp[25] = None, None          # one day without anything
+    data, past = payload(days=40, past=34, rain=rain, temp=temp)
+    t = wx.parse_daily(data, past)
+    assert len(t) == 40 and not t.isna().any().any()
+    assert t.attrs["days_without_rain"] == [pd.Timestamp("2026-03-11"), pd.Timestamp("2026-03-12"), pd.Timestamp("2026-03-26")]
+    assert t["rain_mm"].iloc[[10, 11, 25]].tolist() == [0.0, 0.0, 0.0] and t["rain_mm"].iloc[12] == 1.0
+    assert t["temp_c"].iloc[20] == 20.0 and t["temp_c"].iloc[25] == 25.0
+    assert t.attrs["today"] == pd.Timestamp("2026-04-04")
+
+
+def test_parse_daily_starts_after_a_long_hole_and_needs_enough_past_days():
+    rain = [None] * 8 + [1.0] * 42           # the service has nothing for the first eight days
+    data, past = payload(days=50, past=44, rain=rain)
+    t = wx.parse_daily(data, past)
+    assert t.index[0] == pd.Timestamp("2026-03-09") and len(t) == 42 and t.attrs["days_without_rain"] == []
+    rain = [1.0] * 20 + [None] * 5 + [1.0] * 25          # a hole of five days in the middle: too long to bridge
+    data, past = payload(days=50, past=44, rain=rain)
+    with pytest.raises(wx.WeatherError, match=r"only 19 complete days before today .* \(5 of 44 past days lack rain or temperature\); 30 are needed"):
+        wx.parse_daily(data, past)
+    assert len(wx.parse_daily(data, past, min_past_days=19)) == 25                     # with less asked for, it is enough
+    days = pd.date_range("2026-03-01", periods=12).delete(4).strftime("%Y-%m-%d").tolist()
+    with pytest.raises(wx.WeatherError, match="calendar days are missing"):
+        wx.parse_daily({"daily": {"time": days, "precipitation_sum": [0.0] * 11, "temperature_2m_mean": [5.0] * 11}}, 6)
 
 
 def test_coordinates_and_place_names():
