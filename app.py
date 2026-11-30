@@ -175,7 +175,7 @@ def status_strip(days: pd.DataFrame):
     x = alt.X("day:N", sort=list(df["day"]), title=None, scale=alt.Scale(paddingInner=0.08),
               axis=alt.Axis(labelAngle=0, orient="top", domain=False, ticks=False, labelLimit=120))
     tips = [alt.Tooltip("day:N", title="Spray day"), alt.Tooltip("status:N", title="Status"),
-            alt.Tooltip("loss:N", title="Expected loss"), alt.Tooltip("flagged:Q", title="High-loss days after it"),
+            alt.Tooltip("loss:N", title="Expected loss"), alt.Tooltip("flagged:Q", title="High-loss days counted"),
             alt.Tooltip("rain_today:Q", title="Rain on the spray day (mm)", format=".1f"),
             alt.Tooltip("rain:Q", title="Rain in all days counted (mm)", format=".0f")]
     boxes = alt.Chart(df).mark_rect(cornerRadius=6).encode(
@@ -329,7 +329,7 @@ def tab_farmer(models, error):
                              "Share of the dose": table["loss_pct_of_dose"].map(ad.fmt_pct_small),
                              "Rain on the spray day (mm)": rain_on_day,
                              "Rain in all days counted (mm)": table["rain_in_window_mm"],
-                             "High-loss days after it": table["high_loss_days"],
+                             "High-loss days counted": table["high_loss_days"],
                              "Worst day": [ad.fmt_day(x) if x else "none" for x in table["worst_day"]]})
         st.dataframe(view, hide_index=True, column_config={
             "Expected loss (g/ha)": st.column_config.NumberColumn(format="%.3f"),
@@ -341,8 +341,10 @@ def tab_farmer(models, error):
     st.caption(f"Place: {place['label']} (weather cell {cell}). Weather from {ad.fmt_day(weather.index[0])} to "
                f"{ad.fmt_day(last)}, fetched {fetched:%d %b %Y %H:%M} UTC. {wx.SOURCE}. The place name and the "
                "coordinates, rounded to about 1 km, are sent to that service.")
-    st.info("This is what the simulator PRZM would expect for Flufenacet on winter cereals, with the forecast as it "
-            "stands. It was not checked against field measurements and is not advice for a real spraying decision.")
+    basis = ("with the forecast as it stands" if last_counted >= today
+             else "with the weather as the weather service has it for those days")
+    st.info(f"This is what the simulator PRZM would expect for Flufenacet on winter cereals, {basis}. "
+            "It was not checked against field measurements and is not advice for a real spraying decision.")
 
 
 # --------------------------------------------------------------------------- #
