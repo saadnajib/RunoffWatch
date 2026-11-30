@@ -33,7 +33,7 @@ on the full data; do not let an assistant change them from memory.
 > - **The live forecast works on the project PC** (7.1, tried 30 Nov 2026,
 >   after a fix for days the weather service has no value for). It could not
 >   be tried from the build environment, which the service refuses.
-> - 619 tests pass (603 after the risk calendar, 594 before it).
+> - 622 tests pass (603 after the risk calendar, 594 before it).
 >
 > *26 Nov 2026 (kept for context):*
 >
@@ -1608,6 +1608,15 @@ computed before.
     was 28 October. A dry forecast only shows that the tab can say yes; a
     look-back to mid November, before the measured rain of 22 mm on
     17 November, is the case to try next.
+  - **The service can be down (30 Nov 2026).** An hour after the first
+    answer the same request failed with error 503 (service not available).
+    That is on the service's side. Changed the same day: a request that
+    fails with 502, 503, 504 or no answer is repeated twice after a short
+    pause; and every weather table that was fetched is kept in
+    `data/weather_store/` (not in git). If the service is down, the tab
+    shows the kept table of that place, says so, and names the time it was
+    fetched. So before a demonstration: open the tab once for the place you
+    want to show; after that it works without the service.
   - **Layout (30 Nov 2026):** the answer now stands directly under the four
     inputs, so it is on the first screen; "Settings" moved below the rain
     chart; a second place of the same name is chosen under the place box;
@@ -1757,7 +1766,7 @@ cd RunoffWatch
 python -m venv .venv
 .venv\Scripts\activate          # Windows; on Mac/Linux: source .venv/bin/activate
 pip install -e ".[dev,app]"
-python -m pytest -q             # 619 passed (29 Nov, with PyTorch installed)
+python -m pytest -q             # 622 passed (29 Nov, with PyTorch installed)
 python -m runoffwatch whatif
 streamlit run app.py
 ```
@@ -1940,7 +1949,7 @@ python -m runoffwatch check --features <table> --models models/varied --results 
 - The first tab needs the internet; all other tabs work without it.
 - The tests never use the network: the app's weather calls are replaced by
   made-up answers. New test file `tests/test_weather.py`.
-- 619 tests pass (29 Nov 2026, with PyTorch installed; before: 603).
+- 622 tests pass (29 Nov 2026, with PyTorch installed; before: 603).
 
 Modules (`runoffwatch/`):
 
@@ -2167,7 +2176,7 @@ decks. New since 17 Nov:
 - **Done (29 Nov): farmer view "Should I spray?"** as the first tab (7.1).
   It gets the place, the rain of the last days and the forecast from
   Open-Meteo, checks nine spray days and gives one answer. New module
-  `weather.py` (section 10). Tested without the network. 619 tests pass.
+  `weather.py` (section 10). Tested without the network. 622 tests pass.
 - **Done (30 Nov): the farmer view runs with the live forecast** on the
   project PC (7.1). The first try failed on days the weather service has no
   value for; the tab now bridges short holes and says which days.
