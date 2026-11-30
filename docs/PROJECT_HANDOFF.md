@@ -33,7 +33,7 @@ on the full data; do not let an assistant change them from memory.
 > - **The live forecast works on the project PC** (7.1, tried 30 Nov 2026,
 >   after a fix for days the weather service has no value for). It could not
 >   be tried from the build environment, which the service refuses.
-> - 622 tests pass (603 after the risk calendar, 594 before it).
+> - 623 tests pass (603 after the risk calendar, 594 before it).
 >
 > *26 Nov 2026 (kept for context):*
 >
@@ -1608,6 +1608,20 @@ computed before.
     was 28 October. A dry forecast only shows that the tab can say yes; a
     look-back to mid November, before the measured rain of 22 mm on
     17 November, is the case to try next.
+  - **Look-back to 14 November (30 Nov 2026): the tab can say no.** With
+    the measured rain of Orléans (about 18 mm on 15 Nov, 22 mm on 17 Nov,
+    23 mm on 22 Nov, 16 mm on 25 Nov) all nine days from 14 to 22 November
+    were "Avoid", and the answer was "Wait if you can". This fits the risk
+    calendar (6.14).
+  - **A flaw this showed, and the rule against it (30 Nov 2026).** The
+    answer named 22 November as "the least bad day to spray", a day with
+    23 mm of rain. By the numbers that is right: PRZM loses less pesticide
+    per mm of runoff on the spray day itself than on the days after (6.11),
+    and the copy learned that. But nobody sprays into rain. New rule: a day
+    with 5 mm of rain or more on the spray day itself is "Avoid" and is
+    never named as a day to spray; if every day is like that, no day is
+    named. The 5 mm is our own choice, not an agronomic rule; the
+    environmental-science side should confirm or change it.
   - **The service can be down (30 Nov 2026).** An hour after the first
     answer the same request failed with error 503 (service not available).
     That is on the service's side. Changed the same day: a request that
@@ -1766,7 +1780,7 @@ cd RunoffWatch
 python -m venv .venv
 .venv\Scripts\activate          # Windows; on Mac/Linux: source .venv/bin/activate
 pip install -e ".[dev,app]"
-python -m pytest -q             # 622 passed (29 Nov, with PyTorch installed)
+python -m pytest -q             # 623 passed (29 Nov, with PyTorch installed)
 python -m runoffwatch whatif
 streamlit run app.py
 ```
@@ -1949,7 +1963,7 @@ python -m runoffwatch check --features <table> --models models/varied --results 
 - The first tab needs the internet; all other tabs work without it.
 - The tests never use the network: the app's weather calls are replaced by
   made-up answers. New test file `tests/test_weather.py`.
-- 622 tests pass (29 Nov 2026, with PyTorch installed; before: 603).
+- 623 tests pass (29 Nov 2026, with PyTorch installed; before: 603).
 
 Modules (`runoffwatch/`):
 
@@ -2088,7 +2102,9 @@ Reports in `docs/`: `DATA_REPORT.md`, `MODEL_REPORT.md`, `RELATED_WORK.md`,
    choices are a simplification (four curve numbers, typical values for the
    rest); and nobody tested it with farmers or advisers. The risk calendar
    (6.14) is an average over all fields; to use it, someone still needs a
-   rain forecast.
+   rain forecast. In "Should I spray?" a day with 5 mm of rain or
+   more on the spray day itself is never offered; that threshold is our own
+   choice (7.1).
 
 ---
 
@@ -2176,7 +2192,7 @@ decks. New since 17 Nov:
 - **Done (29 Nov): farmer view "Should I spray?"** as the first tab (7.1).
   It gets the place, the rain of the last days and the forecast from
   Open-Meteo, checks nine spray days and gives one answer. New module
-  `weather.py` (section 10). Tested without the network. 622 tests pass.
+  `weather.py` (section 10). Tested without the network. 623 tests pass.
 - **Done (30 Nov): the farmer view runs with the live forecast** on the
   project PC (7.1). The first try failed on days the weather service has no
   value for; the tab now bridges short holes and says which days.

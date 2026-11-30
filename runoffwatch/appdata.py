@@ -211,6 +211,7 @@ def season_means(by_date: pd.DataFrame) -> dict:
 # --------------------------------------------------------------------------- #
 STATUSES = ["OK", "Caution", "Avoid", "No forecast", "Outside season"]
 CAUTION_SHARE = 0.5           # "Caution": the worst day after spraying reaches this share of the high-loss limit
+RAIN_DAY_MM = 5.0             # with this much rain on the spray day itself, the day is never offered for spraying
 
 
 def in_spray_season(dates, meta: dict | None, tolerance_days: int = 10) -> list[bool]:
@@ -230,23 +231,36 @@ def in_spray_season(dates, meta: dict | None, tolerance_days: int = 10) -> list[
     return out
 
 
-def day_statuses(table: pd.DataFrame, limit_gha: float, in_season=None) -> list[str]:
+def rainy_spray_days(rain_on_day, table: pd.DataFrame | None = None) -> list[bool]:
+    """For each spray day: does it rain RAIN_DAY_MM or more on that day itself? (All False without rain values.)"""
+    if rain_on_day is None:
+        return [False] * (0 if table is None else len(table))
+    return [number(r) is not None and number(r) >= RAIN_DAY_MM for r in rain_on_day]
+
+
+def day_statuses(table: pd.DataFrame, limit_gha: float, in_season=None, rain_on_day=None) -> list[str]:
     """One of STATUSES for every row of `compare_spray_days`.
 
     Outside season: the models do not know spraying at this time of year.
     No forecast:    the weather table ends before the days after this spray day do.
-    Avoid:          at least one day after spraying reaches the high-loss limit.
+    Avoid:          at least one day after spraying reaches the high-loss limit, or it rains
+                    RAIN_DAY_MM or more on the spray day itself (`rain_on_day`: mm per spray day).
     Caution:        no such day, but the worst day reaches half the limit.
     OK:             everything else.
+
+    Why the rain rule: nobody sprays into rain, but the simulator does not know that. It even loses
+    less per mm of runoff on the spray day than on the days after (see the 1991 analysis), so by the
+    numbers alone a day with heavy rain can look like the best day to spray.
     """
     in_season = [True] * len(table) if in_season is None else list(in_season)
+    rainy = rainy_spray_days(rain_on_day, table)
     out = []
-    for row, ok in zip(table.itertuples(index=False), in_season):
+    for row, ok, wet in zip(table.itertuples(index=False), in_season, rainy):
         if not ok:
             out.append("Outside season")
         elif pd.isna(row.rank):
             out.append("No forecast")
-        elif row.high_loss_days >= 1:
+        elif row.high_loss_days >= 1 or wet:
             out.append("Avoid")
         elif row.worst_day_loss_gha >= CAUTION_SHARE * limit_gha:
             out.append("Caution")
@@ -255,15 +269,16 @@ def day_statuses(table: pd.DataFrame, limit_gha: float, in_season=None) -> list[
     return out
 
 
-def farmer_answer(table: pd.DataFrame, statuses, horizon: int, today=None) -> dict:
+def farmer_answer(table: pd.DataFrame, statuses, horizon: int, today=None, rain_on_day=None) -> dict:
     """The farmer view's answer: {"kind": "ok" | "wait" | "caution" | "avoid" | "none", "text": two or three sentences}.
 
     Among the OK days the earliest is named first, because a forecast for the next days is more
     reliable than one for next week; the day with the lowest predicted loss is added if it is another.
     "wait": there is an OK day, but it is not the first day checked.
     `today`: if given, that day is called "today" and the next one "tomorrow".
+    `rain_on_day`: rain in mm on each spray day; a day with RAIN_DAY_MM or more is never named as a day to spray.
     """
-    t = table.assign(status=list(statuses)).sort_values("spray_date")
+    t = table.assign(status=list(statuses), rainy=rainy_spray_days(rain_on_day, table)).sort_values("spray_date")
     today = None if today is None else pd.Timestamp(today).date()
 
     def name(d) -> str:
@@ -290,7 +305,7 @@ def farmer_answer(table: pd.DataFrame, statuses, horizon: int, today=None) -> di
         first, best = ok.iloc[0], ok.sort_values(["predicted_loss_gha", "spray_date"]).iloc[0]
         if first.spray_date == t.iloc[0].spray_date:
             kind = "ok"
-            text = (f"**You can spray {name(first.spray_date)}.** In the {horizon} days after it the expected loss is "
+            text = (f"**You can spray {on(first.spray_date)}.** In the {horizon} days after it the expected loss is "
                     f"{loss(first)}, and no day reaches the high-loss limit.")
         else:
             kind = "wait"
@@ -306,9 +321,15 @@ def farmer_answer(table: pd.DataFrame, statuses, horizon: int, today=None) -> di
             f"**No clearly safe day among the {n} days checked.** The least risky is to spray {on(best.spray_date)}: "
             f"expected loss {loss(best)} in the {horizon} days after it. One day comes close to the high-loss limit.")}
     if len(avoid):
-        best = avoid.sort_values(["predicted_loss_gha", "spray_date"]).iloc[0]
+        wet = int(avoid["rainy"].sum())
+        why = (f"Each of the {n} days checked is followed by a high-loss day within {horizon} days"
+               + (f", or it rains {RAIN_DAY_MM:g} mm or more on the day itself ({wet} of them)." if wet else "."))
+        dry = avoid[~avoid["rainy"]].sort_values(["predicted_loss_gha", "spray_date"])
+        if dry.empty:
+            return {"kind": "avoid", "text": f"**Wait.** {why} No day can be named as the least bad."}
+        best = dry.iloc[0]
         return {"kind": "avoid", "text": (
-            f"**Wait if you can.** Each of the {n} days checked is followed by a high-loss day within {horizon} days. "
+            f"**Wait if you can.** {why} "
             f"The least bad is to spray {on(best.spray_date)}: expected loss {loss(best)}.")}
     return {"kind": "none", "text": "**No answer.** The forecast is too short for the days after spraying, "
                                     "or the days lie outside the spray season the models know."}
