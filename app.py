@@ -177,7 +177,7 @@ def status_strip(days: pd.DataFrame):
     tips = [alt.Tooltip("day:N", title="Spray day"), alt.Tooltip("status:N", title="Status"),
             alt.Tooltip("loss:N", title="Expected loss"), alt.Tooltip("flagged:Q", title="High-loss days after it"),
             alt.Tooltip("rain_today:Q", title="Rain on the spray day (mm)", format=".1f"),
-            alt.Tooltip("rain:Q", title="Rain from the spray day on, all days counted (mm)", format=".0f")]
+            alt.Tooltip("rain:Q", title="Rain in all days counted (mm)", format=".0f")]
     boxes = alt.Chart(df).mark_rect(cornerRadius=6).encode(
         x=x, color=alt.Color("status:N", title=None, scale=alt.Scale(domain=kinds, range=[fill[k] for k in kinds]),
                              legend=alt.Legend(orient="bottom")), tooltip=tips)
@@ -317,8 +317,9 @@ def tab_farmer(models, error):
         last_counted = pd.Timestamp(table["spray_date"].iloc[-1]) + pd.Timedelta(days=horizon - 1)
         show(rain_chart(weather, start, today, last_counted))
         st.caption("The dashed line is the first day checked. Grey: past days, as the weather service's model has "
-                   "them (not rain-gauge measurements). Blue: forecast. A rain forecast beyond about five days is "
-                   "weak, so look again every day.")
+                   "them (not rain-gauge measurements)."
+                   + (" Blue: forecast. A rain forecast beyond about five days is weak, so look again every day."
+                      if last_counted >= today else ""))
         for note in table.attrs["notes"]:
             st.warning(note)
 
