@@ -251,7 +251,7 @@ def fake_weather(start: str = "2026-01-01") -> pd.DataFrame:
 
 
 @pytest.fixture(autouse=True)
-def no_network(monkeypatch):
+def no_network(monkeypatch, tmp_path_factory):
     """The app's first tab asks a weather service. Tests never do: they get a made-up answer.
 
     `calls` collects what the app asked for; a test can swap `find` and `fetch` for other answers."""
@@ -270,6 +270,8 @@ def no_network(monkeypatch):
 
     monkeypatch.setattr(wx, "find_place", find)
     monkeypatch.setattr(wx, "fetch_daily", fetch)
+    # the app keeps every fetched weather table on disk; in tests that is a folder of its own, not the repository
+    monkeypatch.setenv("RUNOFFWATCH_WEATHER_STORE", str(tmp_path_factory.mktemp("weather_store")))
     try:
         import streamlit as st
         st.cache_data.clear()                        # the app keeps the weather for an hour
@@ -428,6 +430,31 @@ def test_farmer_tab_gives_an_answer_from_fetched_weather(monkeypatch, no_network
     box = dose_box(at, "dose_farmer")
     assert (box.min, box.max) == (dose_box(at).min, dose_box(at).max)
     assert no_network["fetch"] == [(47.9, 1.9)]                                          # one request, then kept
+
+
+@needs_models
+def test_farmer_tab_shows_the_kept_weather_when_the_service_is_down(monkeypatch, no_network):
+    """A demonstration must not depend on a weather service being up at that minute."""
+    at = run_app(ROOT, monkeypatch)                  # the service answers: the table is kept on disk
+    assert not at.exception, [e.value for e in at.exception]
+    if errors(at):                                   # models mid-rewrite
+        return
+    first = [str(x.value) for x in [*at.success, *at.warning] if str(x.value).startswith(("**You can", "**Wait", "**No clearly"))]
+    assert first and "Shown instead" not in texts(at)
+
+    def down(lat, lon):
+        raise wx.WeatherError("The weather service is not available right now (error 503).")
+
+    no_network["fetch_answer"] = down
+    at = run_app(ROOT, monkeypatch)                  # a new start, the service is down
+    assert not at.exception, [e.value for e in at.exception]
+    assert not errors(at)
+    body = texts(at)
+    assert "not available right now (error 503). Shown instead: the weather kept from the last successful request" in body
+    assert "Its forecast starts on Fri 3 Apr 2026 and may be out of date." in body
+    again = [str(x.value) for x in [*at.success, *at.warning] if str(x.value).startswith(("**You can", "**Wait", "**No clearly"))]
+    assert len(again) == 1 and "today" not in again[0]        # the kept forecast is old: no day is called "today"
+    assert again[0].replace("today (Fri 3 Apr 2026)", "Fri 3 Apr 2026") == first[0].replace("today (Fri 3 Apr 2026)", "Fri 3 Apr 2026")
 
 
 @needs_models

@@ -21,9 +21,12 @@ from __future__ import annotations
 
 import json
 import re
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
+
+from pathlib import Path
 
 import pandas as pd
 
@@ -35,6 +38,8 @@ SHORT_PAST_DAYS = 45      # asked for when the service refuses the long look bac
 FORECAST_DAYS = 16        # the most the forecast service gives
 MIN_PAST_DAYS = 30        # the models look at the rain of the last 30 days
 MAX_GAP_DAYS = 3          # a hole in the past of up to this many days is bridged
+RETRY_PAUSES = (1.5, 3.0)  # seconds to wait before asking again when the service is down for a moment
+_sleep = time.sleep        # (tests replace this, so that they do not wait)
 
 
 class WeatherError(RuntimeError):
@@ -42,24 +47,63 @@ class WeatherError(RuntimeError):
 
 
 def _get(url: str, params: dict, timeout: float) -> dict:
+    """One request, as a dict. A service that is down for a moment (502, 503, 504, no answer) is asked again
+    after a short pause; every failure ends as a WeatherError with a text for the user."""
     full = f"{url}?{urllib.parse.urlencode(params)}"
     request = urllib.request.Request(full, headers={"User-Agent": "runoffwatch"})
-    try:
-        with urllib.request.urlopen(request, timeout=timeout) as reply:
-            data = json.load(reply)
-    except urllib.error.HTTPError as e:
-        if e.code == 429:
-            raise WeatherError("The weather service is busy (too many requests from this network). "
-                               "Try again in a minute.") from None
-        raise WeatherError(f"The weather service answered with an error ({e.code}).") from None
-    except (urllib.error.URLError, TimeoutError, OSError):
-        raise WeatherError("The weather service could not be reached. Check the internet connection.") from None
-    except ValueError:
-        raise WeatherError("The weather service sent an answer that could not be read.") from None
+    for pause in (*RETRY_PAUSES, None):
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as reply:
+                data = json.load(reply)
+            break
+        except urllib.error.HTTPError as e:
+            if e.code == 429:
+                raise WeatherError("The weather service is busy (too many requests from this network). "
+                                   "Try again in a minute.") from None
+            if e.code not in (502, 503, 504):
+                raise WeatherError(f"The weather service answered with an error ({e.code}).") from None
+            if pause is None:
+                raise WeatherError(f"The weather service is not available right now (error {e.code}). "
+                                   "That is on the service's side. Try again in a minute.") from None
+        except (urllib.error.URLError, TimeoutError, OSError):
+            if pause is None:
+                raise WeatherError("The weather service could not be reached. Check the internet connection.") from None
+        except ValueError:
+            raise WeatherError("The weather service sent an answer that could not be read.") from None
+        _sleep(pause)
     if not isinstance(data, dict) or data.get("error"):
         reason = data.get("reason", "no reason given") if isinstance(data, dict) else "no reason given"
         raise WeatherError(f"The weather service refused the request: {reason}")
     return data
+
+
+def save_table(table: pd.DataFrame, path: str | Path, fetched) -> None:
+    """Keep a fetched weather table on disk, so that the app has something to show when the service is down."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    attrs = {k: v for k, v in table.attrs.items() if k not in ("today", "days_without_rain")}
+    data = {"fetched": pd.Timestamp(fetched).isoformat(), "today": pd.Timestamp(table.attrs["today"]).strftime("%Y-%m-%d"),
+            "days_without_rain": [pd.Timestamp(d).strftime("%Y-%m-%d") for d in table.attrs.get("days_without_rain", [])],
+            "attrs": attrs, "dates": [d.strftime("%Y-%m-%d") for d in table.index],
+            "rain_mm": [float(v) for v in table["rain_mm"]], "temp_c": [float(v) for v in table["temp_c"]]}
+    path.write_text(json.dumps(data))
+
+
+def load_table(path: str | Path) -> tuple[pd.DataFrame, pd.Timestamp] | None:
+    """The table kept by `save_table` and the time it was fetched; None if there is none or it cannot be read."""
+    try:
+        data = json.loads(Path(path).read_text())
+        table = pd.DataFrame({"rain_mm": data["rain_mm"], "temp_c": data["temp_c"]},
+                             index=pd.to_datetime(pd.Series(data["dates"])).rename("date")).astype(float)
+        today = pd.Timestamp(data["today"])
+        if table.empty or table.isna().any().any() or today not in table.index:
+            return None
+        table.attrs.update(data.get("attrs") or {})
+        table.attrs["today"] = today
+        table.attrs["days_without_rain"] = [pd.Timestamp(d) for d in data.get("days_without_rain", [])]
+        return table, pd.Timestamp(data["fetched"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
 
 
 def parse_coordinates(text: str) -> tuple[float, float] | None:

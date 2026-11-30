@@ -12,6 +12,14 @@ import pytest
 from runoffwatch import weather as wx
 
 
+@pytest.fixture(autouse=True)
+def no_waiting(monkeypatch):
+    """A service that is down for a moment is asked again after a pause; tests do not wait."""
+    pauses = []
+    monkeypatch.setattr(wx, "_sleep", pauses.append)
+    return pauses
+
+
 def payload(days=10, past=6, rain=None, temp=None, start="2026-03-01"):
     time = [d.strftime("%Y-%m-%d") for d in pd.date_range(start, periods=days)]
     return {"latitude": 47.89, "longitude": 1.89, "elevation": 110.0, "timezone": "Europe/Paris",
@@ -164,3 +172,49 @@ def test_a_refused_long_look_back_is_asked_again_shorter(monkeypatch):
     t = wx.fetch_daily(47.9, 1.9)
     assert len(seen) == 2 and f"past_days={wx.SHORT_PAST_DAYS}" in seen[1]
     assert len(t) == wx.SHORT_PAST_DAYS + wx.FORECAST_DAYS and t.attrs["today"] == t.index[wx.SHORT_PAST_DAYS]
+
+
+def test_a_service_that_is_down_for_a_moment_is_asked_again(monkeypatch, no_waiting):
+    data, _ = payload(days=wx.PAST_DAYS + wx.FORECAST_DAYS)
+    answers = [urllib.error.HTTPError("u", 503, "Service Unavailable", None, None), urllib.error.URLError("reset"),
+               Reply(json.dumps(data).encode())]
+
+    def urlopen(request, timeout):
+        answer = answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    monkeypatch.setattr(wx.urllib.request, "urlopen", urlopen)
+    assert len(wx.fetch_daily(47.9, 1.9)) == wx.PAST_DAYS + wx.FORECAST_DAYS         # the third try answers
+    assert no_waiting == list(wx.RETRY_PAUSES) and answers == []
+    # still down after every try: a message that says whose side it is on
+    monkeypatch.setattr(wx.urllib.request, "urlopen",
+                        lambda request, timeout: (_ for _ in ()).throw(urllib.error.HTTPError("u", 503, "x", None, None)))
+    with pytest.raises(wx.WeatherError, match=r"not available right now \(error 503\). That is on the service's side"):
+        wx.fetch_daily(47.9, 1.9)
+    # an error that asking again cannot cure is not asked again
+    no_waiting.clear()
+    monkeypatch.setattr(wx.urllib.request, "urlopen",
+                        lambda request, timeout: (_ for _ in ()).throw(urllib.error.HTTPError("u", 429, "x", None, None)))
+    with pytest.raises(wx.WeatherError, match="busy"):
+        wx.fetch_daily(47.9, 1.9)
+    assert no_waiting == []
+
+
+def test_a_fetched_table_can_be_kept_and_read_again(tmp_path):
+    data, past = payload(days=40, past=34, rain=[None, None] + [1.5] * 38)
+    data["daily"]["precipitation_sum"][2] = 1.5
+    table = wx.parse_daily(data, past, min_past_days=10)
+    table.attrs.update({"grid_latitude": 47.89, "grid_longitude": 1.89, "elevation_m": 110.0, "timezone": "Europe/Paris"})
+    table.attrs["days_without_rain"] = [pd.Timestamp("2026-03-10")]
+    file = tmp_path / "store" / "47.90_1.90.json"
+    wx.save_table(table, file, pd.Timestamp("2026-04-04 15:57", tz="UTC"))
+    again, fetched = wx.load_table(file)
+    pd.testing.assert_frame_equal(again, table, check_freq=False)
+    assert again.attrs == table.attrs and fetched == pd.Timestamp("2026-04-04 15:57", tz="UTC")
+    assert wx.load_table(tmp_path / "nothing.json") is None
+    file.write_text('{"fetched": "2026-04-04", "dates": ["2026-0')              # half-written
+    assert wx.load_table(file) is None
+    file.write_text('{"fetched": "2026-04-04", "today": "2027-01-01", "dates": ["2026-03-01"], "rain_mm": [1], "temp_c": [2]}')
+    assert wx.load_table(file) is None                                         # today is not in the table
