@@ -2,7 +2,7 @@
 
 Paste this whole file into a new chat with an AI assistant so it knows the
 project. It is written to be read without any other context. State as of
-29 November 2026 (first written 17 November 2026).
+30 November 2026 (first written 17 November 2026).
 
 **How to use this with an assistant:** it cannot see the code or the data, only
 this text. When you ask for code changes, paste the relevant file from the
@@ -30,9 +30,9 @@ on the full data; do not let an assistant change them from memory.
 > - **New module `weather.py`** (section 10). It asks the public weather
 >   service Open-Meteo for the place and the weather. Standard library only,
 >   no new dependency.
-> - **The live forecast is not yet verified end to end** (7.1). The service
->   refused the forecast requests from the build environment. It must be
->   tried once on the project PC (section 13).
+> - **The live forecast works on the project PC** (7.1, tried 30 Nov 2026,
+>   after a fix for days the weather service has no value for). It could not
+>   be tried from the build environment, which the service refuses.
 > - 619 tests pass (603 after the risk calendar, 594 before it).
 >
 > *26 Nov 2026 (kept for context):*
@@ -1595,8 +1595,13 @@ computed before.
     value count as dry, and the tab says which days), a longer hole is where
     the table starts, and the forecast ends at the first incomplete day. At
     least 30 complete days before today are needed; with fewer the message
-    says how many there are. This change is tested with made-up answers
-    only; a second live try is still open.
+    says how many there are.
+  - **Second live try on the project PC (30 Nov 2026): it works.** After
+    this change the tab found the place, got the weather and showed an
+    answer box. Not recorded: what the answer said, and whether the note
+    about days without a rain value appeared. So it is confirmed that the
+    tab runs end to end with the live service; it is not confirmed how many
+    past days the service lacks.
 - **Checked in a browser (26 Nov 2026, before the risk calendar tab):** all
   five tabs at a width of 1400 pixels, and the first two tabs at 520 pixels
   (the columns stack under each other, nothing runs off the side).
@@ -2151,13 +2156,16 @@ decks. New since 17 Nov:
 - **Done (29 Nov): farmer view "Should I spray?"** as the first tab (7.1).
   It gets the place, the rain of the last days and the forecast from
   Open-Meteo, checks nine spray days and gives one answer. New module
-  `weather.py` (section 10). Tested without the network; the live forecast
-  is not yet verified end to end. 619 tests pass.
+  `weather.py` (section 10). Tested without the network. 619 tests pass.
+- **Done (30 Nov): the farmer view runs with the live forecast** on the
+  project PC (7.1). The first try failed on days the weather service has no
+  value for; the tab now bridges short holes and says which days.
 
 Next, in this order:
-1. Try the tab "Should I spray?" once on the project PC with the live
-   forecast, and note the result here. From the build environment the
-   weather service refused the forecast requests (7.1).
+1. Look at the first live answers of "Should I spray?" with a critical eye:
+   does the rain chart match what really fell at a place you know, how many
+   past days count as dry because the service has no value (7.1), and does
+   the answer change in a sensible way when the place or the soil changes.
 2. Read the terms of the weather service (Open-Meteo) before any use beyond
    the course. They were not checked on 29 Nov 2026 (7.1).
 3. Optional: show a range from several forecast runs instead of one
