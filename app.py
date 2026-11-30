@@ -19,6 +19,7 @@ copy (surrogate) of the PRZM model, not from field measurements.
 
 from __future__ import annotations
 
+import os
 import warnings
 from pathlib import Path
 
@@ -46,6 +47,8 @@ FARMER_SOILS = ["soaks in fast", "soaks in", "soaks in slowly", "stands or runs 
 FARMER_SLOPES = {"flat": 1.0, "gently sloping": 3.0, "clearly sloping": 8.0}             # slope in percent
 FARMER_PLACE = "Orléans"          # where the page starts: a cereal region inside the area of the training runs
 FARMER_DAYS = 9                   # spray days compared, starting with the start day
+# Every weather table that was fetched is kept here, to have something to show when the service is down.
+WEATHER_STORE = Path(os.environ.get("RUNOFFWATCH_WEATHER_STORE", "data/weather_store"))
 
 
 # --------------------------------------------------------------------------- #
@@ -129,12 +132,36 @@ def _places(name: str):
     return wx.find_place(name)
 
 
+def _store_file(latitude: float, longitude: float) -> Path:
+    return WEATHER_STORE / f"{latitude:.2f}_{longitude:.2f}.json"
+
+
 @st.cache_data(ttl=3600, show_spinner="Getting the weather ...")
-def _weather(latitude: float, longitude: float):
+def _weather_live(latitude: float, longitude: float):
     table = wx.fetch_daily(latitude, longitude)
+    fetched = pd.Timestamp.now(tz="UTC")
+    try:
+        wx.save_table(table, _store_file(latitude, longitude), fetched)
+    except OSError:                  # a folder that cannot be written is no reason to show no answer
+        pass
     info = dict(table.attrs)
     table.attrs = {}                 # the cache cannot store them with the table; they travel beside it
-    return table, info, pd.Timestamp.now(tz="UTC")
+    return table, info, fetched
+
+
+def _weather(latitude: float, longitude: float):
+    """(table, info, time fetched, problem). Live if the service answers; otherwise the table kept from the last
+    time it did, with the service's problem as text. With neither, the WeatherError goes on to the caller."""
+    try:
+        return (*_weather_live(latitude, longitude), None)
+    except wx.WeatherError as e:
+        kept = wx.load_table(_store_file(latitude, longitude))
+        if kept is None:
+            raise
+        table, fetched = kept
+        info = dict(table.attrs)
+        table.attrs = {}
+        return table, info, fetched, str(e)
 
 
 def status_strip(days: pd.DataFrame):
@@ -213,11 +240,12 @@ def tab_farmer(models, error):
         with a:
             place = places[labels.index(st.selectbox("Which place?", labels, key="farmer_which"))]
     try:
-        weather, info, fetched = _weather(round(place["latitude"], 2), round(place["longitude"], 2))
+        weather, info, fetched, problem = _weather(round(place["latitude"], 2), round(place["longitude"], 2))
     except wx.WeatherError as e:
         st.error(f"{e}{use_own}")
         return
     today, last = pd.Timestamp(info["today"]), weather.index[-1]
+    fresh = today.date() >= (pd.Timestamp.now() - pd.Timedelta(days=1)).date()      # a kept table can be days old
 
     result = st.container()              # the answer comes first on the page; the settings it depends on sit below it
     with st.expander("Settings"):
@@ -245,7 +273,7 @@ def tab_farmer(models, error):
         return
     table = compare_spray_days(weather, candidates, horizon, soil, models, rate_kgha=dose, high_loss_pct_of_dose=limit)
     statuses = ad.day_statuses(table, limit_gha, season)
-    answer = ad.farmer_answer(table, statuses, horizon, today=today if start == today else None)
+    answer = ad.farmer_answer(table, statuses, horizon, today=today if start == today and fresh else None)
     days = pd.DataFrame({
         "day": [f"{pd.Timestamp(x):%a} {pd.Timestamp(x).day} {pd.Timestamp(x):%b}" for x in table["spray_date"]],
         "status": statuses,
@@ -254,6 +282,9 @@ def tab_farmer(models, error):
         "flagged": table["high_loss_days"], "rain": table["rain_in_window_mm"]})
 
     with result:
+        if problem:
+            st.warning(f"{problem} Shown instead: the weather kept from the last successful request, "
+                       f"{fetched:%d %b %Y %H:%M} UTC. Its forecast starts on {ad.fmt_day(today)} and may be out of date.")
         dry = info.get("days_without_rain") or []
         if dry:
             st.warning(f"The weather service has no rain value for {len(dry)} of the past days "
