@@ -1598,10 +1598,21 @@ computed before.
     says how many there are.
   - **Second live try on the project PC (30 Nov 2026): it works.** After
     this change the tab found the place, got the weather and showed an
-    answer box. Not recorded: what the answer said, and whether the note
-    about days without a rain value appeared. So it is confirmed that the
-    tab runs end to end with the live service; it is not confirmed how many
-    past days the service lacks.
+    answer box. For Orléans it said "You can spray today (Mon 30 Nov
+    2026)", with all nine days OK: the forecast was dry until 7 December and
+    showed at most about 9 mm on one day. The note about days without a rain
+    value did not appear, so no past day was counted as dry. The weather
+    table started on 28 September 2026, 63 days before today, not 92: the
+    service had no complete values for the first weeks of the look-back, and
+    the table starts after that hole. So the earliest "first day to check"
+    was 28 October. A dry forecast only shows that the tab can say yes; a
+    look-back to mid November, before the measured rain of 22 mm on
+    17 November, is the case to try next.
+  - **Layout (30 Nov 2026):** the answer now stands directly under the four
+    inputs, so it is on the first screen; "Settings" moved below the rain
+    chart; a second place of the same name is chosen under the place box;
+    the rain bars are as wide as a day; a loss that rounds to zero is called
+    "practically none (less than 0.001 g/ha)".
 - **Checked in a browser (26 Nov 2026, before the risk calendar tab):** all
   five tabs at a width of 1400 pixels, and the first two tabs at 520 pixels
   (the columns stack under each other, nothing runs off the side).

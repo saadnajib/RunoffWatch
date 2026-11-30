@@ -165,8 +165,8 @@ def rain_chart(weather: pd.DataFrame, start, today, days_before: int = 14):
     w["kind"] = ["Forecast" if d >= today else "Measured" for d in w["date"]]
     kinds = [k for k in ("Measured", "Forecast") if k in set(w["kind"])]
     shade = {"Measured": c["muted"], "Forecast": c["cat"][0]}
-    bars = alt.Chart(w, height=170).mark_bar(cornerRadiusEnd=3).encode(
-        x=alt.X("date:T", title=None, axis=alt.Axis(format="%d %b", labelAngle=0)),
+    bars = alt.Chart(w, height=190).mark_bar(cornerRadiusEnd=3, width=alt.RelativeBandSize(0.7)).encode(
+        x=alt.X("yearmonthdate(date):T", title=None, axis=alt.Axis(format="%d %b", labelAngle=0, labelOverlap="greedy")),
         y=alt.Y("rain_mm:Q", title="Rain (mm per day)"),
         color=alt.Color("kind:N", title=None, scale=alt.Scale(domain=kinds, range=[shade[k] for k in kinds]),
                         legend=alt.Legend(orient="top")),
@@ -195,31 +195,31 @@ def tab_farmer(models, error):
     with c:
         slope_word = st.selectbox("The field is", list(FARMER_SLOPES), key="farmer_slope")
     with d:
-        dose = dose_box(meta, key="dose_farmer")
+        dose = dose_box(meta, key="dose_farmer", compact=True)
 
+    use_own = f" You can still use the tab \"{TAB_ADVISOR}\" with your own weather table."
     try:
         places = _places(text.strip())
     except wx.WeatherError as e:
-        st.error(f"{e} You can still use the tab \"{TAB_ADVISOR}\" with your own weather table.")
+        st.error(f"{e}{use_own}")
         return
     if not places:
         st.warning("No place with this name was found. Check the spelling, or type latitude and longitude, "
                    "for example 47.90, 1.90.")
         return
-    labels = [p["label"] for p in places]
-    place = places[labels.index(st.selectbox("Which place?", labels, key="farmer_which"))] if len(places) > 1 else places[0]
+    place = places[0]
+    if len(places) > 1:                  # several towns of that name: the choice sits under the name, not in a row of its own
+        labels = [p["label"] for p in places]
+        with a:
+            place = places[labels.index(st.selectbox("Which place?", labels, key="farmer_which"))]
     try:
         weather, info, fetched = _weather(round(place["latitude"], 2), round(place["longitude"], 2))
     except wx.WeatherError as e:
-        st.error(f"{e} You can still use the tab \"{TAB_ADVISOR}\" with your own weather table.")
+        st.error(f"{e}{use_own}")
         return
     today, last = pd.Timestamp(info["today"]), weather.index[-1]
-    dry = info.get("days_without_rain") or []
-    if dry:
-        st.warning(f"The weather service has no rain value for {len(dry)} of the past days "
-                   f"({ad.fmt_day(dry[0])} to {ad.fmt_day(dry[-1])}). They count as dry here, so the soil may be "
-                   "wetter than the app assumes.")
 
+    result = st.container()              # the answer comes first on the page; the settings it depends on sit below it
     with st.expander("Settings"):
         e1, e2, e3 = st.columns(3, gap="large")
         with e1:
@@ -239,34 +239,43 @@ def tab_farmer(models, error):
     candidates = [day for day in pd.date_range(start, periods=FARMER_DAYS) if day in weather.index]
     season = ad.in_spray_season(candidates, meta)
     if not any(season):
-        st.error("**No answer for this time of year.** The models only know spraying in certain weeks:\n"
-                 + ad.spray_limits(meta).split("\n")[0].lstrip("- ")
-                 + "\n\nTo try the tool, open \"Settings\" and choose an earlier first day.")
+        result.error("**No answer for this time of year.** The models only know spraying in certain weeks:\n"
+                     + ad.spray_limits(meta).split("\n")[0].lstrip("- ")
+                     + "\n\nTo try the tool, open \"Settings\" and choose an earlier first day.")
         return
     table = compare_spray_days(weather, candidates, horizon, soil, models, rate_kgha=dose, high_loss_pct_of_dose=limit)
     statuses = ad.day_statuses(table, limit_gha, season)
     answer = ad.farmer_answer(table, statuses, horizon, today=today if start == today else None)
-    if start < today:
-        st.info(f"Looking back from {ad.fmt_day(start)}: the weather up to {ad.fmt_day(today - pd.Timedelta(days=1))} is "
-                "known, so this shows what would have happened, not a forecast.")
-    {"ok": st.success, "wait": st.warning, "caution": st.warning, "avoid": st.error,
-     "none": st.error}[answer["kind"]](answer["text"])
-
     days = pd.DataFrame({
         "day": [f"{pd.Timestamp(x):%a} {pd.Timestamp(x).day} {pd.Timestamp(x):%b}" for x in table["spray_date"]],
         "status": statuses,
         "loss": [f"{ad.fmt_gha(g)} ({ad.fmt_pct_small(p)} of the dose)" if s in ("OK", "Caution", "Avoid") else "no answer"
                  for g, p, s in zip(table["predicted_loss_gha"], table["loss_pct_of_dose"], statuses)],
         "flagged": table["high_loss_days"], "rain": table["rain_in_window_mm"]})
-    st.markdown("##### Day by day: if I spray on this day")
-    show(status_strip(days))
-    st.caption(f"OK: no day in the {horizon} days after spraying loses {ad.limit_text(limit, dose)} or more. "
-               "Caution: one day reaches half of that. Avoid: at least one day reaches it. "
-               "No forecast: the forecast ends before those days do.")
-    st.markdown("##### Rain at the field")
-    show(rain_chart(weather, start, today))
-    st.caption("The dashed line is the first day checked. Grey: measured. Blue: forecast. "
-               "A rain forecast beyond about five days is weak, so look again every day.")
+
+    with result:
+        dry = info.get("days_without_rain") or []
+        if dry:
+            st.warning(f"The weather service has no rain value for {len(dry)} of the past days "
+                       f"({ad.fmt_day(dry[0])} to {ad.fmt_day(dry[-1])}). They count as dry here, so the soil may be "
+                       "wetter than the app assumes.")
+        if start < today:
+            st.info(f"Looking back from {ad.fmt_day(start)}: the weather up to "
+                    f"{ad.fmt_day(today - pd.Timedelta(days=1))} is known, so this shows what would have happened, "
+                    "not a forecast.")
+        {"ok": st.success, "wait": st.warning, "caution": st.warning, "avoid": st.error,
+         "none": st.error}[answer["kind"]](answer["text"])
+        st.markdown("##### Day by day: if I spray on this day")
+        show(status_strip(days))
+        st.caption(f"OK: no day in the {horizon} days after spraying loses {ad.limit_text(limit, dose)} or more. "
+                   "Caution: one day reaches half of that. Avoid: at least one day reaches it. "
+                   "No forecast: the forecast ends before those days do.")
+        st.markdown("##### Rain at the field")
+        show(rain_chart(weather, start, today))
+        st.caption("The dashed line is the first day checked. Grey: measured. Blue: forecast. "
+                   "A rain forecast beyond about five days is weak, so look again every day.")
+        for note in table.attrs["notes"]:
+            st.warning(note)
 
     with st.expander("The numbers behind each day"):
         view = pd.DataFrame({"Spray day": [ad.fmt_day(x) for x in table["spray_date"]], "Status": statuses,
@@ -278,8 +287,6 @@ def tab_farmer(models, error):
         st.dataframe(view, hide_index=True, column_config={
             "Expected loss (g/ha)": st.column_config.NumberColumn(format="%.3f"),
             "Rain in the days after (mm)": st.column_config.NumberColumn(format="%.1f")})
-    for note in table.attrs["notes"]:
-        st.warning(note)
     cell = (f"{info['grid_latitude']:.2f}, {info['grid_longitude']:.2f}"
             if ad.number(info.get("grid_latitude")) is not None and ad.number(info.get("grid_longitude")) is not None
             else "not stated")
@@ -339,17 +346,23 @@ def step_field() -> dict:
     return soil_settings(slope_pct=slope, h1_oc=oc, h1_sand=float(sand), h1_clay=float(clay), cn_2=float(cn))
 
 
-def dose_box(meta: dict, key: str = "dose_advisor") -> float:
-    """The dose in kg/ha, limited to the doses the loaded models were trained on."""
+def dose_box(meta: dict, key: str = "dose_advisor", compact: bool = False) -> float:
+    """The dose in kg/ha, limited to the doses the loaded models were trained on.
+
+    compact: say the trained range in the help bubble instead of a line under the box."""
     doses = ad.trained_doses(meta)
     low, high = doses[0], doses[-1]
     if low == high:                      # one dose only: nothing to choose
-        st.number_input("Dose (kg/ha)", value=low, disabled=True, format="%.2f", key=key)
-        st.caption(f"Fixed: the models were trained on one dose only ({low:g} kg/ha).")
+        note = f"Fixed: the models were trained on one dose only ({low:g} kg/ha)."
+        st.number_input("Dose (kg/ha)", value=low, disabled=True, format="%.2f", key=key, help=note if compact else None)
+        if not compact:
+            st.caption(note)
         return low
+    note = f"The models were trained on doses from {low:g} to {high:g} kg/ha."
     dose = st.number_input("Dose (kg/ha)", min_value=low, max_value=high, value=ad.default_dose(doses), step=0.01,
-                           format="%.2f", key=key)
-    st.caption(f"The models were trained on doses from {low:g} to {high:g} kg/ha.")
+                           format="%.2f", key=key, help=note if compact else None)
+    if not compact:
+        st.caption(note)
     return min(high, max(low, round(float(dose), 2)))
 
 
