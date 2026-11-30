@@ -219,6 +219,29 @@ def test_day_statuses_and_farmer_answer():
     assert ad.farmer_answer(t.iloc[4:], st[4:], 7)["kind"] == "none"
 
 
+def test_a_day_with_rain_on_it_is_never_offered_for_spraying():
+    """Seen with live weather: by the numbers alone, a day with 23 mm of rain was "the least bad day to spray"."""
+    limit = 2.4
+    t = spray_table([(20, 9.0, 2, 5.0, True), (21, 7.0, 1, 4.0, True), (22, 4.5, 1, 3.0, True)])
+    rain = [0.0, 2.9, 23.0]                                          # the lowest loss is on the day it pours
+    st = ad.day_statuses(t, limit, rain_on_day=rain)
+    assert st == ["Avoid", "Avoid", "Avoid"]
+    a = ad.farmer_answer(t, st, 7, rain_on_day=rain)
+    assert a["kind"] == "avoid" and "least bad is to spray on Sat 21 Mar 2026" in a["text"]      # not the 22nd
+    assert "or it rains 5 mm or more on the day itself (1 of them)" in a["text"]
+    assert "least bad is to spray on Sun 22 Mar 2026" in ad.farmer_answer(t, st, 7)["text"]      # without rain values: as before
+    # a day that would be fine by its loss is not offered either when it rains on it
+    fine = spray_table([(20, 0.2, 0, 0.1, True), (21, 0.1, 0, 0.1, True)])
+    st = ad.day_statuses(fine, limit, rain_on_day=[1.0, 6.0])
+    assert st == ["OK", "Avoid"]
+    assert "You can spray on Fri 20 Mar 2026." in ad.farmer_answer(fine, st, 7, rain_on_day=[1.0, 6.0])["text"]
+    # rain on every day: no day is named
+    st = ad.day_statuses(t, limit, rain_on_day=[8.0, 9.0, 23.0])
+    w = ad.farmer_answer(t, st, 7, rain_on_day=[8.0, 9.0, 23.0])
+    assert w["kind"] == "avoid" and w["text"].startswith("**Wait.**") and "No day can be named as the least bad." in w["text"]
+    assert ad.rainy_spray_days([4.9, 5.0, None]) == [False, True, False] and ad.rainy_spray_days(None, t) == [False] * 3
+
+
 def test_risk_grid_and_rule_of_thumb():
     t = risk_table()
     assert ad.sprayed_options(t) == {"All sprayings": "all", "Spring (Feb-Apr)": "spring (Feb-Apr)"}

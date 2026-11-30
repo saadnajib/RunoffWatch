@@ -176,6 +176,7 @@ def status_strip(days: pd.DataFrame):
               axis=alt.Axis(labelAngle=0, orient="top", domain=False, ticks=False, labelLimit=120))
     tips = [alt.Tooltip("day:N", title="Spray day"), alt.Tooltip("status:N", title="Status"),
             alt.Tooltip("loss:N", title="Expected loss"), alt.Tooltip("flagged:Q", title="High-loss days after it"),
+            alt.Tooltip("rain_today:Q", title="Rain on the spray day (mm)", format=".1f"),
             alt.Tooltip("rain:Q", title="Rain in the days after (mm)", format=".0f")]
     boxes = alt.Chart(df).mark_rect(cornerRadius=6).encode(
         x=x, color=alt.Color("status:N", title=None, scale=alt.Scale(domain=kinds, range=[fill[k] for k in kinds]),
@@ -276,14 +277,16 @@ def tab_farmer(models, error):
                      + "\n\nTo try the tool, open \"Settings\" and choose an earlier first day.")
         return
     table = compare_spray_days(weather, candidates, horizon, soil, models, rate_kgha=dose, high_loss_pct_of_dose=limit)
-    statuses = ad.day_statuses(table, limit_gha, season)
-    answer = ad.farmer_answer(table, statuses, horizon, today=today if start == today and fresh else None)
+    rain_on_day = [float(weather.loc[pd.Timestamp(x), "rain_mm"]) for x in table["spray_date"]]
+    statuses = ad.day_statuses(table, limit_gha, season, rain_on_day)
+    answer = ad.farmer_answer(table, statuses, horizon, today=today if start == today and fresh else None,
+                              rain_on_day=rain_on_day)
     days = pd.DataFrame({
         "day": [f"{pd.Timestamp(x):%a} {pd.Timestamp(x).day} {pd.Timestamp(x):%b}" for x in table["spray_date"]],
         "status": statuses,
         "loss": [f"{ad.fmt_gha(g)} ({ad.fmt_pct_small(p)} of the dose)" if s in ("OK", "Caution", "Avoid") else "no answer"
                  for g, p, s in zip(table["predicted_loss_gha"], table["loss_pct_of_dose"], statuses)],
-        "flagged": table["high_loss_days"], "rain": table["rain_in_window_mm"]})
+        "flagged": table["high_loss_days"], "rain": table["rain_in_window_mm"], "rain_today": rain_on_day})
 
     with result:
         if problem:
@@ -303,7 +306,8 @@ def tab_farmer(models, error):
         st.markdown("##### Day by day: if I spray on this day")
         show(status_strip(days))
         st.caption(f"OK: no day in the {horizon} days after spraying loses {ad.limit_text(limit, dose)} or more. "
-                   "Caution: one day reaches half of that. Avoid: at least one day reaches it. "
+                   "Caution: one day reaches half of that. Avoid: at least one day reaches it, or it rains "
+                   f"{ad.RAIN_DAY_MM:g} mm or more on the spray day itself. "
                    "No forecast: the forecast ends before those days do.")
         st.markdown("##### Rain at the field")
         show(rain_chart(weather, start, today))
@@ -316,11 +320,13 @@ def tab_farmer(models, error):
         view = pd.DataFrame({"Spray day": [ad.fmt_day(x) for x in table["spray_date"]], "Status": statuses,
                              "Expected loss (g/ha)": table["predicted_loss_gha"],
                              "Share of the dose": table["loss_pct_of_dose"].map(ad.fmt_pct_small),
+                             "Rain on the spray day (mm)": rain_on_day,
                              "Rain in the days after (mm)": table["rain_in_window_mm"],
                              "High-loss days after it": table["high_loss_days"],
                              "Worst day": [ad.fmt_day(x) if x else "none" for x in table["worst_day"]]})
         st.dataframe(view, hide_index=True, column_config={
             "Expected loss (g/ha)": st.column_config.NumberColumn(format="%.3f"),
+            "Rain on the spray day (mm)": st.column_config.NumberColumn(format="%.1f"),
             "Rain in the days after (mm)": st.column_config.NumberColumn(format="%.1f")})
     cell = (f"{info['grid_latitude']:.2f}, {info['grid_longitude']:.2f}"
             if ad.number(info.get("grid_latitude")) is not None and ad.number(info.get("grid_longitude")) is not None
