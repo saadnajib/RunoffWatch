@@ -204,8 +204,13 @@ def test_day_statuses_and_farmer_answer():
     b = ad.farmer_answer(only, ["OK"], 7, today="2026-03-08")
     assert b["kind"] == "ok" and "lowest loss" not in b["text"]
     assert "You can spray today (Sun 8 Mar 2026)." in b["text"]
-    tiny = spray_table([(8, 0.0004, 0, 0.0004, True)]).assign(loss_pct_of_dose=0.0)    # rounds to zero, but is not zero
-    assert "less than 0.001 g/ha (less than 0.001% of the dose)" in ad.farmer_answer(tiny, ["OK"], 7)["text"]
+    # a loss that rounds to zero is not called "0.00 g/ha (0% of the dose)": nobody can promise exactly nothing
+    for g in (0.0, 0.0004):
+        zero = ad.farmer_answer(spray_table([(8, g, 0, g, True)]).assign(loss_pct_of_dose=0.0), ["OK"], 7)["text"]
+        assert "the expected loss is practically none (less than 0.001 g/ha), and no day reaches" in zero
+        assert "0%" not in zero and "0.00 g/ha" not in zero
+    small = ad.farmer_answer(spray_table([(8, 0.006, 0, 0.004, True)]).assign(loss_pct_of_dose=0.0), ["OK"], 7)["text"]
+    assert "0.006 g/ha (less than 0.001% of the dose)" in small
     c = ad.farmer_answer(t.iloc[:2], st[:2], 7)
     assert c["kind"] == "caution" and "No clearly safe day among the 2 days checked" in c["text"]
     assert "least risky is to spray on Sat 7 Mar 2026" in c["text"]

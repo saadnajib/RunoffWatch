@@ -279,7 +279,9 @@ def farmer_answer(table: pd.DataFrame, statuses, horizon: int, today=None) -> di
         return text if text.startswith(("today", "tomorrow")) else f"on {text}"
 
     def loss(row) -> str:
-        share = "less than 0.001%" if row.loss_pct_of_dose == 0 and row.predicted_loss_gha > 0 else fmt_pct_small(row.loss_pct_of_dose)
+        if row.predicted_loss_gha < 0.001:           # the table is rounded to 0.001 g/ha: this is not "exactly nothing"
+            return "practically none (less than 0.001 g/ha)"
+        share = "less than 0.001%" if row.loss_pct_of_dose == 0 else fmt_pct_small(row.loss_pct_of_dose)
         return f"{fmt_gha(row.predicted_loss_gha)} ({share} of the dose)"
 
     ok, caution, avoid = (t[t["status"] == s] for s in ("OK", "Caution", "Avoid"))
