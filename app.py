@@ -190,18 +190,22 @@ def rain_chart(weather: pd.DataFrame, start, today, days_before: int = 14):
     c = colors()
     w = weather.loc[pd.Timestamp(start) - pd.Timedelta(days=days_before):].rename_axis("date").reset_index()
     w["kind"] = ["Forecast" if d >= today else "Measured" for d in w["date"]]
+    w["day"] = [f"{d.day} {d:%b}" for d in w["date"]]            # one band per day: each bar stands over its own date
+    order = list(w["day"])
     kinds = [k for k in ("Measured", "Forecast") if k in set(w["kind"])]
     shade = {"Measured": c["muted"], "Forecast": c["cat"][0]}
-    bars = alt.Chart(w, height=190).mark_bar(cornerRadiusEnd=3, width=alt.RelativeBandSize(0.7)).encode(
-        x=alt.X("yearmonthdate(date):T", title=None, axis=alt.Axis(format="%d %b", labelAngle=0, labelOverlap="greedy")),
+    bars = alt.Chart(w, height=190).mark_bar(cornerRadiusEnd=3).encode(
+        x=alt.X("day:O", sort=order, title=None, scale=alt.Scale(paddingInner=0.3),
+                axis=alt.Axis(labelAngle=0, labelOverlap="greedy")),
         y=alt.Y("rain_mm:Q", title="Rain (mm per day)"),
         color=alt.Color("kind:N", title=None, scale=alt.Scale(domain=kinds, range=[shade[k] for k in kinds]),
                         legend=alt.Legend(orient="top")),
         tooltip=[alt.Tooltip("date:T", title="Day", format="%a %d %b"), alt.Tooltip("kind:N", title="Rain is"),
                  alt.Tooltip("rain_mm:Q", title="Rain (mm)", format=".1f"),
                  alt.Tooltip("temp_c:Q", title="Mean temperature (°C)", format=".1f")])
-    mark = alt.Chart(pd.DataFrame({"date": [pd.Timestamp(start)]})).mark_rule(
-        strokeDash=[6, 4], strokeWidth=1.5, color=c["line"]).encode(x="date:T")
+    first = pd.Timestamp(start)
+    mark = alt.Chart(pd.DataFrame({"day": [f"{first.day} {first:%b}"]})).mark_rule(
+        strokeDash=[6, 4], strokeWidth=1.5, color=c["line"]).encode(x=alt.X("day:O", sort=order, bandPosition=0))
     return bars + mark
 
 
