@@ -177,7 +177,7 @@ def status_strip(days: pd.DataFrame):
     tips = [alt.Tooltip("day:N", title="Spray day"), alt.Tooltip("status:N", title="Status"),
             alt.Tooltip("loss:N", title="Expected loss"), alt.Tooltip("flagged:Q", title="High-loss days after it"),
             alt.Tooltip("rain_today:Q", title="Rain on the spray day (mm)", format=".1f"),
-            alt.Tooltip("rain:Q", title="Rain in the days after (mm)", format=".0f")]
+            alt.Tooltip("rain:Q", title="Rain from the spray day on, all days counted (mm)", format=".0f")]
     boxes = alt.Chart(df).mark_rect(cornerRadius=6).encode(
         x=x, color=alt.Color("status:N", title=None, scale=alt.Scale(domain=kinds, range=[fill[k] for k in kinds]),
                              legend=alt.Legend(orient="bottom")), tooltip=tips)
@@ -186,15 +186,19 @@ def status_strip(days: pd.DataFrame):
     return (boxes + words).properties(height=140)
 
 
-def rain_chart(weather: pd.DataFrame, start, today, days_before: int = 14):
-    """Rain before and after the start day: what was measured, and what is only forecast."""
+def rain_chart(weather: pd.DataFrame, start, today, last, days_before: int = 14):
+    """Rain from two weeks before the first day checked to the last day that counts for the answer.
+
+    Past days are not rain-gauge measurements: they are what the weather service's model holds for
+    those days. The chart says "Past days", not "Measured"."""
     c = colors()
-    w = weather.loc[pd.Timestamp(start) - pd.Timedelta(days=days_before):].rename_axis("date").reset_index()
-    w["kind"] = ["Forecast" if d >= today else "Measured" for d in w["date"]]
+    w = weather.loc[pd.Timestamp(start) - pd.Timedelta(days=days_before):pd.Timestamp(last)]
+    w = w.rename_axis("date").reset_index()
+    w["kind"] = ["Forecast" if d >= today else "Past days" for d in w["date"]]
     w["day"] = [f"{d.day} {d:%b}" for d in w["date"]]            # one band per day: each bar stands over its own date
     order = list(w["day"])
-    kinds = [k for k in ("Measured", "Forecast") if k in set(w["kind"])]
-    shade = {"Measured": c["muted"], "Forecast": c["cat"][0]}
+    kinds = [k for k in ("Past days", "Forecast") if k in set(w["kind"])]
+    shade = {"Past days": c["muted"], "Forecast": c["cat"][0]}
     bars = alt.Chart(w, height=190).mark_bar(cornerRadiusEnd=3).encode(
         x=alt.X("day:O", sort=order, title=None, scale=alt.Scale(paddingInner=0.3),
                 axis=alt.Axis(labelAngle=0, labelOverlap="greedy")),
@@ -298,9 +302,9 @@ def tab_farmer(models, error):
                        f"({ad.fmt_day(dry[0])} to {ad.fmt_day(dry[-1])}). They count as dry here, so the soil may be "
                        "wetter than the app assumes.")
         if start < today:
-            st.info(f"Looking back from {ad.fmt_day(start)}: the weather up to "
-                    f"{ad.fmt_day(today - pd.Timedelta(days=1))} is known, so this shows what would have happened, "
-                    "not a forecast.")
+            st.info(f"Looking back from {ad.fmt_day(start)}: up to {ad.fmt_day(today - pd.Timedelta(days=1))} the "
+                    "app uses the weather service's record of past days, not a forecast. So this shows what would "
+                    "have happened.")
         {"ok": st.success, "wait": st.warning, "caution": st.warning, "avoid": st.error,
          "none": st.error}[answer["kind"]](answer["text"])
         st.markdown("##### Day by day: if I spray on this day")
@@ -310,9 +314,11 @@ def tab_farmer(models, error):
                    f"{ad.RAIN_DAY_MM:g} mm or more on the spray day itself. "
                    "No forecast: the forecast ends before those days do.")
         st.markdown("##### Rain at the field")
-        show(rain_chart(weather, start, today))
-        st.caption("The dashed line is the first day checked. Grey: measured. Blue: forecast. "
-                   "A rain forecast beyond about five days is weak, so look again every day.")
+        last_counted = pd.Timestamp(table["spray_date"].iloc[-1]) + pd.Timedelta(days=horizon - 1)
+        show(rain_chart(weather, start, today, last_counted))
+        st.caption("The dashed line is the first day checked. Grey: past days, as the weather service's model has "
+                   "them (not rain-gauge measurements). Blue: forecast. A rain forecast beyond about five days is "
+                   "weak, so look again every day.")
         for note in table.attrs["notes"]:
             st.warning(note)
 
@@ -321,13 +327,13 @@ def tab_farmer(models, error):
                              "Expected loss (g/ha)": table["predicted_loss_gha"],
                              "Share of the dose": table["loss_pct_of_dose"].map(ad.fmt_pct_small),
                              "Rain on the spray day (mm)": rain_on_day,
-                             "Rain in the days after (mm)": table["rain_in_window_mm"],
+                             "Rain in all days counted (mm)": table["rain_in_window_mm"],
                              "High-loss days after it": table["high_loss_days"],
                              "Worst day": [ad.fmt_day(x) if x else "none" for x in table["worst_day"]]})
         st.dataframe(view, hide_index=True, column_config={
             "Expected loss (g/ha)": st.column_config.NumberColumn(format="%.3f"),
             "Rain on the spray day (mm)": st.column_config.NumberColumn(format="%.1f"),
-            "Rain in the days after (mm)": st.column_config.NumberColumn(format="%.1f")})
+            "Rain in all days counted (mm)": st.column_config.NumberColumn(format="%.1f")})
     cell = (f"{info['grid_latitude']:.2f}, {info['grid_longitude']:.2f}"
             if ad.number(info.get("grid_latitude")) is not None and ad.number(info.get("grid_longitude")) is not None
             else "not stated")

@@ -1430,7 +1430,7 @@ computed before.
     season** (the models do not know spraying at this time of year). The
     limit is the same share-of-dose setting as in the other tabs (start
     0.1 %).
-  - A rain chart: the last 14 days (measured, grey) and the forecast
+  - A rain chart: the last 14 days (past days, grey) and the forecast
     (blue).
   - Fold-out "Settings": first day to check (today, or an earlier day
     within the fetched weather, to see what would have happened; then a
@@ -1606,10 +1606,10 @@ computed before.
     service had no complete values for the first weeks of the look-back, and
     the table starts after that hole. So the earliest "first day to check"
     was 28 October. A dry forecast only shows that the tab can say yes; a
-    look-back to mid November, before the measured rain of 22 mm on
+    look-back to mid November, before the rain of 22 mm on
     17 November, is the case to try next.
   - **Look-back to 14 November (30 Nov 2026): the tab can say no.** With
-    the measured rain of Orléans (about 18 mm on 15 Nov, 22 mm on 17 Nov,
+    the past weather of Orléans (about 18 mm on 15 Nov, 22 mm on 17 Nov,
     23 mm on 22 Nov, 16 mm on 25 Nov) all nine days from 14 to 22 November
     were "Avoid", and the answer was "Wait if you can". This fits the risk
     calendar (6.14).
@@ -1622,6 +1622,12 @@ computed before.
     never named as a day to spray; if every day is like that, no day is
     named. The 5 mm is our own choice, not an agronomic rule; the
     environmental-science side should confirm or change it.
+  - **Past days are model data, not measurements (corrected 30 Nov 2026).**
+    The weather service gives past days from its weather model, not from
+    rain gauges. The chart first called them "Measured"; it now says "Past
+    days", and the caption says they are not rain-gauge measurements. So a
+    look-back shows what would have happened with the weather as the model
+    has it. Real rain at one field can differ, most of all in showers.
   - **The service can be down (30 Nov 2026).** An hour after the first
     answer the same request failed with error 503 (service not available).
     That is on the service's side. Changed the same day: a request that
