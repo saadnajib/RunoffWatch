@@ -61,7 +61,8 @@ app on top of it that tells a farmer on which day spraying loses the least pesti
 >   reference soil moisture); an independent test on new fields; an agronomy check of the 5 mm
 >   rain rule and of the dose (environmental-science side).
 > - New data arrived from the course on 7 Dec 2026 (a sample table and a chemistry-group data set);
->   not yet examined or used.
+>   examined; used so far to test the broken-run check (204 of 209 labelled runs agree, all 9 broken runs found;
+>   [DATA_REPORT section 7](docs/DATA_REPORT.md#7-task-1-checker-tested-on-labelled-runs-8-dec-2026)). It has no new French fields.
 
 ## Documents
 

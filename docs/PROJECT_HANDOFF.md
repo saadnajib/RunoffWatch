@@ -2379,8 +2379,16 @@ seeing those runs (6.12). To train anyway, use a new folder with
   share of the dose counts as serious, per compound group (6.10).
 - An independent test on new fields that played no part in training
   (limit 15 in section 12). It needs new PRZM runs.
-- The course: new data arrived on 7 Dec 2026 (a sample table and a
-  chemistry-group data set); not yet examined or used.
+- The course: new data arrived on 7 Dec 2026: a sample table of real
+  applications in France (no dates) and 209 PRZM runs from the chemistry
+  group (84 substances, one FOCUS R1 field, 1.0 kg/ha on 1 March,
+  2016-2025). It has no new French fields and no weather files, so it is
+  not the independent test of the copy. Used so far only to test the
+  Task-1 checker: 204 of 209 runs agree with the group's labels, all 9
+  broken runs found (DATA_REPORT section 7). These runs also use reference
+  soil moisture 100; their Flufenacet run uses Henry 2.6e-7, and the
+  template value 0.03 gives a mass error there too. Open: whether to
+  extend the copy to many substances (a scope decision for the supervisor).
 
 **The first three steps for a new person:**
 1. Follow README Part A: install, run the tests, start the app and click

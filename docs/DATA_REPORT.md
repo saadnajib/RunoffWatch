@@ -438,3 +438,13 @@ remain (1991-1999).
 
 Whether the first crop cycle is meant to start before the simulation, and whether a warm-up year
 is normally discarded, is a question for the model owner in Landau (section 5).
+
+## 7. Task-1 checker tested on labelled runs (8 Dec 2026)
+
+We tested our Task-1 checker on 209 labelled PRZM runs from the course's chemistry group. The runs cover 84 substances on one FOCUS R1 field with 2016-2025 weather, and some use artificially high Henry constants. The group labelled each run as plausible (194), slightly elevated (6), mass error (6) or aborted (3).
+
+Our checker trusts a run when PRZM's own yearly pesticide balance error stays at or below 0.001 kg/ha and the run reaches its full length. It agreed with the labels on 204 of the 209 runs. It found all 9 runs with a mass error or an early stop, and it rejected none of the plausible runs. The 5 disagreements are all "slightly elevated" runs that our checker trusts. Their balance errors (0.00008 to 0.0004 kg/ha) are below our limit but above every plausible run (at most 0.00006 kg/ha). A lower limit would separate the classes, but we did not change it: that would tune the rule on the test labels, and these runs use 1.0 kg/ha instead of our 2.4 kg/ha.
+
+The runs came without weather files and run logs, so the weather check and the log check were skipped. The run with the Henry constant of the template (0.03) for Flufenacet gives a mass error in this data too, which agrees with section 6.
+
+Command: `python -m runoffwatch labelcheck <folder>`. Results: `docs/results/labelled_runs_check.json` and `docs/results/labelled_runs_check.csv`. The raw runs are not in the repository.

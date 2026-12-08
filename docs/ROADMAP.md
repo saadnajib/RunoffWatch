@@ -113,7 +113,7 @@ section 4. Half-life (DT50) and sorption (Koc) are still not varied.
       above all from the model owner on the two PRZM settings we changed (Henry constant and
       reference soil moisture)
 - [ ] New data arrived from the course on 7 Dec 2026 (a sample table and a chemistry-group data set);
-      not yet examined or used
+      examined; broken-run check tested on it (DATA_REPORT section 7). Open: extend the copy to many substances?
 - [x] Is "1 g/ha in one day" a sensible definition of a high-loss day? Answered: no, a fixed g/ha
       limit cannot hold across compounds whose doses differ by a factor of 100 or more
 - [x] Limit for a high-loss day as a share of the dose, adjustable (26 Nov 2026: in the app, start
