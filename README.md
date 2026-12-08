@@ -63,6 +63,9 @@ app on top of it that tells a farmer on which day spraying loses the least pesti
 > - New data arrived from the course on 7 Dec 2026 (a sample table and a chemistry-group data set);
 >   examined; used so far to test the broken-run check (204 of 209 labelled runs agree, all 9 broken runs found;
 >   [DATA_REPORT section 7](docs/DATA_REPORT.md#7-task-1-checker-tested-on-labelled-runs-8-dec-2026)). It has no new French fields.
+> - A code review on 8 Dec 2026 found no leak between training and test data; 7 faults in the farmer
+>   tab and 8 smaller faults were fixed (docs/PROJECT_HANDOFF.md, section 15). Still to do on the
+>   project PC: run `calendar` again (Part B, extras).
 
 ## Documents
 
@@ -218,8 +221,9 @@ pip install -e ".[dev,app]"
 python -m pytest -q
 ```
 
-With PyTorch installed you should see `623 passed`. Without PyTorch you should see `611 passed,
-1 skipped`: the whole LSTM test file is skipped. That is fine.
+Without PyTorch you should see `672 passed, 1 skipped`: the whole LSTM test file is skipped. That
+is fine. With PyTorch installed the LSTM file adds 12 tests, so `684 passed` (counted, not run on
+8 Dec 2026).
 
 **Step 5. Ask the model a question.** This compares 7 possible spray days for a made-up weather example.
 
@@ -228,7 +232,9 @@ python -m runoffwatch whatif
 ```
 
 You get a table with one row per spray day and the predicted pesticide loss
-in the 14 days after it. Lower is better.
+on the spray day and the 14 days after it (15 days in all; `--horizon` changes the 14). Lower is
+better. It uses the same models as the app (`models/varied/` when that folder is there, otherwise
+`models/`); the first line of the output names the folder.
 
 **Step 6. Open the app.** It needs Python 3.10 or newer. From the repository root:
 
@@ -245,12 +251,12 @@ belongs to; details are in fold-out boxes.
 
 | Tab | What it does |
 |---|---|
-| Should I spray? | Task 4, the farmer view: type a town, say how water behaves on the field and the slope; the tab gets the rain of the last days and the forecast itself, checks nine spray days and says "spray today" or "wait" (needs the internet). A spray day with 5 mm of rain or more is always "Avoid", whatever the predicted loss |
-| Pick a spray day | Task 4, the advisor: which spray day loses the least pesticide? Set weather, field and spraying in three steps; a green box names the best and the worst day |
+| Should I spray? | Task 4, the farmer view: type a town and say how water behaves on the field after rain; the tab gets the rain of the last days and the forecast itself, checks nine spray days and says "spray today" or "wait" (needs the internet). For each spray day it adds up the loss on the spray day and the days after it (setting "Days after the spray day to add up", start value 7, so 8 days). A spray day with 5 mm of rain or more is always "Avoid", whatever the predicted loss. It does not ask for the slope: in PRZM the amount of runoff water comes from the curve number and does not depend on slope (slope only changes soil erosion), and the models give the slope about zero weight |
+| Pick a spray day | Task 4, the advisor: which spray day loses the least pesticide? Set weather, field and spraying in three steps; a green box names the best and the worst day. The loss is added up over the spray day and the days after it (start value 14, so 15 days) |
 | Risk calendar | Task 2: how much rain after spraying is dangerous? PRZM's own results: the chance that a rain day is a high-loss day, by rain on the day and time since spraying, and by month, for spring or autumn spraying |
-| Is the copy right? | Tasks 3 and 2: does the copy get the amounts right, does it warn on the right days, and how fast is it |
+| Is the copy right? | Tasks 3 and 2: does the copy get the amounts right, does it warn on the right days, and how fast is it. The test years are named both ways, for example "simulated year 1991 (weather of 2007)": the runs label their years 1990-1999, but their weather is the real weather of 2006-2015 |
 | Spring or autumn? | Task 2: PRZM's own results; spraying in autumn loses about 5 times more on average (2 to 8 times, depending on the half-month) of the dose than in spring, and why |
-| 45 years of weather | Task 3 put to use: the copy on 1979-2023 weather for all fields, spraying on 1 March or 15 October, side by side |
+| 45 years of weather | Task 3 put to use: the copy on 1979-2023 weather for all fields, spraying on 1 March or 15 October, side by side. Years here are real calendar years, so the training years are 2006-2015 |
 | About | What this is, how to use each tab, the four tasks, what a high-loss day is, the limits and which models are loaded |
 
 In the app a high-loss day is a day on which the field loses at least a chosen share of the dose
@@ -283,7 +289,10 @@ starting about 30 days before the first spray day. Then:
 python -m runoffwatch whatif --weather my_weather.csv --first-day 2027-03-01 --candidates 7
 ```
 
-Add `--dose 1.2` to give the dose in kg/ha (default 2.4); the app has a dose field too.
+Add `--dose 1.2` to give the dose in kg/ha (default 2.4); the app has a dose field too. As in the
+app, a dose outside the doses the models were trained on is refused. A wrong value (a date that is
+not YYYY-MM-DD, `--candidates 0`, a missing file, a weather file without `temp_c`) ends with one
+line that says what is wrong, not with a long error listing.
 
 ### Part B: from the raw data to the corrected results
 
@@ -426,8 +435,9 @@ dates and doses. Models go to `models/varied/`, results to `docs/results/varied/
 the year after spraying, by half-month of spraying, straight from PRZM. `train --cv` adds scores
 per spray window and per dose. The LSTM comparison is not adapted: it refuses runs that are not
 sprayed on 1 March. The app (`streamlit run app.py`) uses the models in `models/varied/`
-when that folder is there, and otherwise the 1-March models in `models/`. On the command line,
-`python -m runoffwatch --dataset varied whatif` uses the models in `models/varied/`.
+when that folder is there, and otherwise the 1-March models in `models/`. Since 8 Dec 2026
+`python -m runoffwatch whatif` does the same; with `--dataset` or `--models` it uses the models
+named there (for example `--dataset corrected whatif` uses the 1-March models in `models/`).
 
 Unconfirmed: the delivered dose of 2.4 kg/ha looks about ten times higher than usual field rates
 of flufenacet products (a few hundred grams per hectare). This comes from general knowledge and
@@ -487,14 +497,16 @@ set needs about 5 GB of free disk space (measured on the delivered data); both n
 | `python -m runoffwatch france` | Runs the surrogate on the 1979-2024 Agri4Cast weather for France (needs `france_weather_1979_2024.csv` in `data/raw/france_weather/`; pass it with `--weather`). `--spray DD.MM` and `--dose` set the spray day and dose of every year (default 01.03 and 2.4 kg/ha). Add `--scenario NAME` to keep a second spraying apart, for example `france --spray 15.10 --scenario autumn` (results go to `docs/results/autumn/`) | about 8 min |
 | `python -m runoffwatch design` | Writes run files for NEW simulations (varied spray date, dose, substance) into `data/design/`. Nothing is uploaded; see [docs/NEW_RUNS_PLAN.md](docs/NEW_RUNS_PLAN.md) | about 1 min |
 | `python -m runoffwatch --dataset dosecheck check` | Scores the frozen models on runs they were not trained on; trains nothing. Results go to `docs/results/varied/dose_check/` | not measured yet |
-| `python -m runoffwatch --dataset varied calendar` | Writes the two risk-calendar tables (limit as a share of the dose) from the feature table; trains nothing. Without `--dataset` for the 1-March-only runs | under 1 min |
+| `python -m runoffwatch --dataset varied calendar` | Writes the two risk-calendar tables (limit as a share of the dose) from the feature table; trains nothing. Without `--dataset` for the 1-March-only runs. Since 8 Dec 2026 the last row is "after 16 weeks" and also counts rain days more than a year after spraying; the stored tables leave those days out until both commands are run again on the project PC | under 1 min |
 
 The data set `dosecheck` is a test only: 500 extra runs with 0.6 kg/ha, a dose the models have not
 seen, made with `--dataset dosecheck rerun` (steps in docs/PROJECT_HANDOFF.md, section 8.3).
 Result of 27 Nov 2026: runoff R² 0.988 and pesticide loss R² 0.980, as good as at the trained doses.
 This tests the dose only, because the fields and their weather were in the training data.
 The saved models are frozen: `models/FROZEN.json` holds a fingerprint of every model file, and
-`train` refuses to overwrite a frozen folder (`train --cv` still works).
+`train` refuses to overwrite a frozen folder (`train --cv` still works). Since 8 Dec 2026 the check
+looks at every model file in the folder: a file without a fingerprint in `FROZEN.json` counts as
+changed, so an empty or partial entry no longer passes.
 
 **Step 4. Look at the results.**
 
@@ -576,7 +588,7 @@ report for one single run.
 | `runoffwatch/lstm.py` | Second surrogate: an LSTM, compared with the trees |
 | `runoffwatch/longrun.py` | Surrogate on 45 years of Agri4Cast weather for France |
 | `runoffwatch/design.py` | Generator for new simulation runs (run files and task archives) |
-| `tests/` | 623 tests on synthetic run folders (no project data in git) |
+| `tests/` | 684 tests on synthetic run folders (no project data in git; 672 run without PyTorch) |
 | `tests/test_weather.py` | Tests of the weather module; they never use the network (made-up answers) |
 | `runoffwatch/pipeline.py`, `plots.py`, `przm_spikes.py`, `examples/` | Earlier exploration code, kept for reference |
 

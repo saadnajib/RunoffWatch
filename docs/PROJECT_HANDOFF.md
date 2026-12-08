@@ -1167,6 +1167,10 @@ checkable (limit 15 in section 12).
 - The new command `check` only scores models that are frozen and unchanged.
 - A test in the test suite fails if a frozen model file in the repository
   changes.
+- Since 8 Dec 2026 (code review) the check looks at every model file of the
+  folder (`runoff.txt`, `conc.txt`, `high_loss.txt`, `meta.json`), not only
+  at the files listed in `FROZEN.json`. A file without a fingerprint there
+  counts as changed, so an empty or partial entry no longer passes.
 - To train new models on purpose later: write to another folder with
   `--models <folder>`, or remove that folder from `models/FROZEN.json`
   deliberately, and say so in the documents.
@@ -1339,7 +1343,8 @@ tables, each for all sprayings together, for spring spraying (Feb–Apr) and
 for autumn spraying (Oct–Nov):
 - by rain on the day (1–5, 5–10, 10–20, 20–30, 30–50, 50+ mm) and time
   since the last spraying (week 1, week 2, weeks 3–4, weeks 5–8,
-  weeks 9–16, later);
+  weeks 9–16, later; since 8 Dec 2026 the last row is called "after 16
+  weeks", see below);
 - by month of the year.
 
 Counted: 20,945,272 rain days of single fields with trusted pesticide
@@ -1384,6 +1389,23 @@ spring no class with enough rain days reaches it.
 - After about two months only heavy rain matters.
 - Cells with fewer than 200 rain days are shown as "too few".
 
+**Days more than a year after spraying (found in the code review of
+8 Dec 2026).** In the stored tables the last row, "later", ends 366 days
+after spraying. Rain days later than that (sprayed in autumn, rain two
+springs later) were left out, and the app gave the total of rain days
+without saying so. The code now counts them in a last row called "after 16
+weeks" with no end. The stored tables were not made again, because the
+feature tables are only on the project PC. To do there:
+```bash
+python -m runoffwatch --dataset varied calendar
+python -m runoffwatch calendar
+```
+The left-out days hold no high-loss day, so the high-loss days counted do
+not change; the last row gets more rain days, so its chances can only
+fall, and the rows of the first 16 weeks stay the same. Until the tables
+are made again, the app calls the last row "Weeks 17-52" and says under the
+table that later rain days are not counted.
+
 **Limits of the calendar.**
 - It is PRZM's answer for one compound (Flufenacet) and winter cereals
   with a fixed crop calendar.
@@ -1400,15 +1422,20 @@ spring no class with enough rain days reaches it.
   `pan_evap_mm`; about 30 days of history plus the forecast) and a soil.
   Since 29 Nov the first tab of the app, "Should I spray?", gets the weather
   itself from a public weather service (7.1).
-- Output: for each candidate spray day, the predicted pesticide loss in the
-  following 14 days, and the number of predicted high-loss days. Since
+- Output: for each candidate spray day, the predicted pesticide loss on the
+  spray day and the 14 days after it (15 days in all; `whatif --horizon`
+  and the setting "Days after the spray day to add up" change the 14), and
+  the number of predicted high-loss days. Since
   26 Nov a high-loss day here is a day above a share of the dose (default
   0.1 %, 6.10). Only candidates with a full window are ranked.
 - A dose can be given (`whatif --dose`, a box in the app). The app uses the
   models in `models/varied` when that folder exists (trained on varied spray
   dates and doses, 6.7); otherwise the 1 March models in `models/`, which
   know only 2.4 kg/ha. Since 26 Nov the dose box in the app only takes doses
-  the loaded models were trained on (7.1).
+  the loaded models were trained on (7.1). Since 8 Dec `whatif` uses the
+  same models as the app unless `--models` or `--dataset` is given (before,
+  it used the 1 March models in `models/`), and it refuses a dose outside
+  the trained doses, as the app does.
 - **Limits:** valid only for Flufenacet on winter cereals, inside the two
   spray windows the models were trained on (15 Feb–30 Apr, 1 Oct–30 Nov).
   The autumn effect comes from the fixed emergence date of the PRZM scenario
@@ -1445,15 +1472,21 @@ computed before.
     of the training runs); how water behaves on the field after rain (four
     choices from "soaks in fast" to "stands or runs off", which stand for
     the four curve numbers of the training runs, 73, 77, 81 and 84; start
-    value "soaks in slowly" = 81); the slope ("flat" = 1 %, "gently
-    sloping" = 3 %, "clearly sloping" = 8 %); the dose (the same box as in
+    value "soaks in slowly" = 81); the dose (the same box as in
     "Pick a spray day", limited to the trained range). The other soil
-    properties stay at a typical field of the training runs.
+    properties, the slope too, stay at a typical field of the training runs.
+  - No slope (since 8 Dec 2026; before, "flat / gently / clearly sloping").
+    In PRZM the amount of runoff water comes from the curve number and does
+    not depend on slope; slope only changes soil erosion. The models give
+    the slope about zero weight, so asking for it suggested a choice that
+    changes nothing. A note under the answer says so. "Pick a spray day"
+    still has the slope slider.
   - What it does: it looks up the place. In one request it gets the daily
     rain and mean temperature of the last 92 days and the forecast for
     today and the next 15 days. Then it checks nine spray days, starting
-    today. For each day it adds up the loss over the 7 days after spraying
-    (3 to 7 can be chosen), with the frozen models.
+    today. For each day it adds up the loss on the spray day and the N days
+    after it (setting "Days after the spray day to add up", 3 to 7, start
+    value 7, so 8 days in all), with the frozen models.
   - The answer, in one box: "You can spray today (...)" if the first day is
     fine; "Wait: the first good day is ..." if a later day is the first fine
     one; "No clearly safe day among the N days checked" if no day is fine;
@@ -1487,6 +1520,26 @@ computed before.
     spray day". All other tabs work without the internet.
   - Under the answer a box says that this is a prototype, not advice for a
     real spraying decision (limit 17 in section 12).
+  - **Changes from the review of 8 Dec 2026 (farmer tab):**
+    - A kept (saved) forecast is used only when the weather service cannot
+      be reached. If it is 1-2 days old, the days of it before today are
+      never checked as spray days; the rain chart shows them as "Old
+      forecast". If it is more than 2 days old, the tab gives no answer and
+      only says that the forecast is too old.
+    - A "Wait" answer names why the earlier days are not good (rain of 5 mm
+      or more on the spray day, outside the spray season, a day near or
+      above the high-loss limit follows, or the forecast is too short).
+    - When no day lies in the spray season, the hint only offers first days
+      that can be chosen; if none can, it names the day the next spray
+      season starts.
+    - New warnings: weather on the rain days checked that lies outside what
+      the models were trained on; a place outside France; latitude and
+      longitude that look swapped.
+    - Places with the same name are told apart by their district or, if
+      that is the same too, by their coordinates.
+    - The status descriptions say "from the spray day to N days after it",
+      so it is clear that the spray day counts.
+    - The slope is no longer asked (see the inputs above).
   - Helper functions in `runoffwatch/appdata.py`: `in_spray_season`,
     `day_statuses`, `farmer_answer`. Weather: `runoffwatch/weather.py`
     (section 10). The tab itself: `tab_farmer` in `app.py`.
@@ -1496,7 +1549,10 @@ computed before.
   fold-out "More soil settings"); Step 3 Spraying (dose; first day you could
   spray; the high-loss limit as a share of the dose, with the amount in g/ha
   written under it; fold-out "More options": number of candidate days, days
-  to add up). Right side: a green box with the best and the worst day; a bar
+  after the spray day to add up, start value 14, so 15 days in all). The
+  green box never shows "0.00 g/ha": a loss below 0.001 g/ha reads
+  "practically none (less than 0.001 g/ha)", as in the farmer tab (since
+  8 Dec 2026). Right side: a green box with the best and the worst day; a bar
   chart with one bar per candidate day, labelled "lowest" and "N days above
   the limit"; "What happens after one spray day" (rain and loss per day, with
   a dashed line at the limit when a day comes near it); fold-out "All
@@ -1547,9 +1603,14 @@ computed before.
   year", "By dose and by spray season", "How the test works". The limit
   picker here and the ones in "Should I spray?", "Pick a spray day" and
   "Risk calendar" are the same setting: changing it in one tab changes it
-  in all four.
+  in all four. Since 8 Dec 2026 the test years are named with the year of
+  their weather, for example "simulated year 1991 (weather of 2007)", and
+  one sentence explains the shift of 16 years (the runs are labelled
+  1990-1999 but hold the weather of 2006-2015, DATA_REPORT.md). The tab "45
+  years of weather" uses real calendar years and has the same sentence.
 - **Spring or autumn?** PRZM's own results. Cards: sprayed in spring 0.08 %
-  of the dose lost, sprayed in autumn 0.44 %, so autumn about 5 times more on average (2 to 8 times, depending on the half-month)
+  of the dose lost, sprayed in autumn 0.44 %, so autumn about 5 times more on average (2 to 8 times, depending on the half-month; since
+  8 Dec 2026 the card says "about the same" below a ratio of 1.5 and "N times less" below 1)
   (means over half-months, weighted by the number of simulated seasons). A
   bar chart by half-month, and one sentence why (the crop emerges on 12 Nov
   in the simulator, 6.8). Fold-out "The evidence: the first 30 days after
@@ -1566,7 +1627,7 @@ computed before.
 1. Start the app (below). Tab 1, "Should I spray?", opens first. It needs
    the internet.
 2. Type a town (or latitude and longitude), choose how water behaves on the
-   field after rain and the slope, and set the dose.
+   field after rain, and set the dose.
 3. Read the answer box: spray today, or wait, and which day is the first
    good one. The strip of boxes shows the status of each of the nine days;
    the rain chart shows the last 14 days and the forecast. Outside the
@@ -1828,7 +1889,7 @@ cd RunoffWatch
 python -m venv .venv
 .venv\Scripts\activate          # Windows; on Mac/Linux: source .venv/bin/activate
 pip install -e ".[dev,app]"
-python -m pytest -q             # 623 passed (29 Nov, with PyTorch installed)
+python -m pytest -q             # 672 passed, 1 skipped (8 Dec, without PyTorch; 684 with it)
 python -m runoffwatch whatif
 streamlit run app.py
 ```
@@ -1937,13 +1998,44 @@ python -m runoffwatch --dataset varied france --spray 15.10 --scenario autumn
 For the corrected data set run the same steps with `--dataset corrected`
 (the default, so the option can be left out), without the autumn line.
 
-New options: `whatif --dose` (kg/ha, default 2.4), `france --spray DD.MM
+New options: `whatif --dose` (kg/ha, default 2.4; since 8 Dec only doses
+inside the trained range), `france --spray DD.MM
 --dose` (spray day and dose of every year, default 01.03 and 2.4 kg/ha),
 `france --scenario NAME` (25 Nov, evening: results and figures go to a
 sub-folder `NAME` and the field-year table gets `_NAME` in its file name, so
 a second spraying does not overwrite the standard run; only letters, digits,
 `-` and `_`), and a dose field in the app. `lstm` refuses the `varied` data
 set (not adapted) and does not use the warm-up rule.
+
+**Code review of 8 Dec 2026: what changed in the code** (no model was
+trained again, no stored result was changed):
+- Year labels: the tabs "Is the copy right?" and "45 years of weather"
+  name a simulated year together with the year of its weather ("simulated
+  year 1991 (weather of 2007)"); helpers `sim_year_text`, `sim_years_text`
+  and `YEAR_SHIFT_NOTE` in `appdata.py`.
+- Command line: wrong values stop with one line instead of a long error
+  listing. `--candidates` and `--horizon` must be whole numbers of 1 or
+  more, `--first-day` a date written YYYY-MM-DD, `france --spray` a day
+  written day.month, `--dose` above 0. A missing file or a weather table
+  without `temp_c` gives a plain message too. `whatif.compare_spray_days`
+  raises a clear error when a candidate day lies outside the weather table
+  or the days to add up are fewer than 1.
+- `whatif` uses the app's models (`appdata.model_set`) unless `--models`
+  or `--dataset` is given, says so in `--help` and in its first output
+  line, and refuses a dose outside the trained doses. Its module text now
+  takes the limits from `meta.json` (`trained_on`).
+- One test for a high-loss day: `models.is_high_loss(loss_gha, rate_kgha,
+  pct)`. Before, three places computed the limit in three ways, and a loss
+  exactly at the limit (2.4 g/ha at 0.1 % of 2.4 kg/ha) could count in one
+  place and not in another. The stored results were not made again: they
+  come from float32 data, where this did not matter.
+- Risk calendar: the last row has no end (6.14). Run `calendar` again on
+  the project PC.
+- Frozen models: every model file is checked, also when `FROZEN.json` does
+  not list it (6.12).
+- "Pick a spray day" shows "practically none (less than 0.001 g/ha)"
+  instead of "0.00 g/ha"; the spring/autumn card says "about the same" or
+  "N times less" where that is the truth.
 
 **Share-of-dose limit (26 Nov 2026, section 6.10):**
 - `python -m runoffwatch train --cv` (and with `--dataset varied`) now also
@@ -2389,6 +2481,17 @@ seeing those runs (6.12). To train anyway, use a new folder with
   soil moisture 100; their Flufenacet run uses Henry 2.6e-7, and the
   template value 0.03 gives a mass error there too. Open: whether to
   extend the copy to many substances (a scope decision for the supervisor).
+
+**Code review (8 Dec 2026):** the features built by the app match the
+training features exactly (checked column by column on spring, autumn,
+year-change, leap-year and curve-number-switch cases; only the 30-day sums
+differ when fewer than 30 days of weather precede the spray day, which the
+app already warns about). No feature leaks the answer, and the held-out
+years and the test weather files are kept out of training. 7 faults in the
+farmer tab and 8 smaller faults were fixed (7.1, 10). To do on the project
+PC: run `python -m runoffwatch --dataset varied calendar` and
+`python -m runoffwatch calendar` again (6.14). Tests: 672 passed, 1 skipped
+without PyTorch.
 
 **The first three steps for a new person:**
 1. Follow README Part A: install, run the tests, start the app and click

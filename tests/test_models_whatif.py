@@ -1078,3 +1078,90 @@ def test_compare_spray_days_reports_weather_outside_the_training_range(trained):
 def test_soil_settings_still_take_a_slope():
     """The farmer view no longer asks for the slope; other callers can still set it."""
     assert whatif.soil_settings(slope_pct=8.0)["slope_pct"] == 8.0
+
+
+# --------------------------------------------------------------------------- #
+# Code review of 8 Dec 2026
+# --------------------------------------------------------------------------- #
+def test_is_high_loss_counts_a_loss_exactly_at_the_limit():
+    """0.1 % of 2.4 kg/ha is 2.4 g/ha. In floating point 0.1 * (10 * 2.4) is 2.4000000000000004, so a loss of
+    exactly 2.4 g/ha used to count as high in one place and not in another."""
+    assert 0.1 * (10 * 2.4) > 2.4                                     # the rounding that caused it
+    assert models.is_high_loss(2.4, 2.4, 0.1) and models.is_high_loss(0.24, 0.24, 0.1)
+    assert models.is_high_loss(1.2, 2.4, 0.05) and models.is_high_loss(0.6, 0.6, 0.1)
+    assert not models.is_high_loss(2.39, 2.4, 0.1)
+    np.testing.assert_array_equal(models.is_high_loss(np.array([2.4, 0.24, 0.2]), np.array([2.4, 0.24, 0.24]), 0.1),
+                                  [True, True, False])
+
+
+def test_the_three_high_loss_counts_agree_at_the_limit(trained):
+    """The alarm scores, the risk tables and the what-if tool all count a loss exactly at the limit as high."""
+    P = pd.DataFrame({"loss_gha": [2.4, 0.24, 1.0], "loss_pred": [2.4, 0.24, 1.0], "app_rate_kgha": [2.4, 0.24, 2.4]})
+    a = models.alarm_by_share_of_dose(P, limits_pct=(0.1,))["0.1"]
+    assert (a["high_loss_days"], a["alarms"]) == (2, 2)
+    clean = P.assign(date=pd.Timestamp("1991-03-03"), rain_mm=15.0, days_since_app=2, app_doy=60)
+    g = models.risk_by_share_of_dose(clean, limits_pct=(0.1,))["by_rain_and_time"]
+    assert g.loc[g.sprayed == "all", "high_loss_days"].sum() == 2
+    w = whatif.example_weather()
+    days = whatif.predict_days(w, WEATHER_SPRAY, models=trained["models"], rate_kgha=2.4)
+    rainy = days["loss_gha"] > 0
+    assert rainy.any()
+    pct = float(100 * days.loc[rainy, "loss_gha"].max() / 2400)       # a limit exactly at the worst day's loss
+    again = whatif.predict_days(w, WEATHER_SPRAY, models=trained["models"], rate_kgha=2.4, high_loss_pct_of_dose=pct)
+    assert again["high_loss_day"].sum() >= 1
+
+
+def test_risk_tables_count_rain_days_more_than_a_year_after_spraying():
+    """Sprayed in autumn, rain two springs later: 400 days after spraying. Such days used to fall out of the tables."""
+    rows = [dict(date="1993-03-01", rain_mm=15.0, days_since_app=d, loss_gha=0.0, app_rate_kgha=2.4, app_doy=288,
+                 pest_clean=True) for d in (200, 365, 366, 400, 700)]
+    d = pd.DataFrame(rows).assign(date=lambda x: pd.to_datetime(x["date"]))
+    g = models.risk_by_share_of_dose(d, limits_pct=(0.1,))["by_rain_and_time"]
+    last = g[(g.sprayed == "all") & (g.since_spraying == "after 16 weeks")]
+    assert last["rain_days"].sum() == 5 and g.loc[g.sprayed == "all", "rain_days"].sum() == 5
+    assert models.RISK_TIME_CLASSES[0][-1] == np.inf and models.RISK_TIME_CLASSES[1][-1] == "after 16 weeks"
+    from runoffwatch import appdata
+    assert appdata.RISK_TIME == models.RISK_TIME_CLASSES[1] and appdata.RISK_RAIN == models.RISK_RAIN_CLASSES[1]
+
+
+def _frozen_copy(trained, tmp_path, entry):
+    import shutil
+    root = tmp_path / "repo"
+    shutil.copytree(trained["root"] / "models", root / "models")
+    manifest = root / "models" / "FROZEN.json"
+    manifest.write_text(json.dumps({"frozen_on": "2026-11-26", "folders": {"models": entry(root / "models")}}))
+    return models.frozen_state(root / "models", manifest)
+
+
+def test_frozen_state_with_an_empty_entry_is_changed(trained, tmp_path):
+    """An empty entry lists no file, so nothing can be shown unchanged: every model file counts as changed."""
+    state = _frozen_copy(trained, tmp_path, lambda folder: {})
+    assert state["changed"] == sorted([*MODEL_FILES.values(), "meta.json"])
+
+
+def test_frozen_state_with_a_partial_entry_names_the_missing_files(trained, tmp_path):
+    def partial(folder):
+        full = models.fingerprint(folder)
+        return {k: v for k, v in full.items() if k in ("meta.json", MODEL_FILES["runoff"])}
+    state = _frozen_copy(trained, tmp_path, partial)
+    assert state["changed"] == sorted([MODEL_FILES["conc"], MODEL_FILES["high_loss"]])
+
+
+def test_compare_spray_days_refuses_what_it_cannot_answer(trained):
+    w = whatif.example_weather()
+    with pytest.raises(ValueError, match="no candidate spray day lies inside the weather table"):
+        whatif.compare_spray_days(w, ["2030-01-01"], models=trained["models"])
+    with pytest.raises(ValueError, match="no candidate spray day"):
+        whatif.compare_spray_days(w, [], models=trained["models"])
+    with pytest.raises(ValueError, match="outside the weather table"):
+        whatif.compare_spray_days(w, [WEATHER_SPRAY, "2030-01-01"], models=trained["models"])
+    for bad in (0, -3, 2.5, "x", None):
+        with pytest.raises(ValueError, match="at least 1"):
+            whatif.compare_spray_days(w, [WEATHER_SPRAY], horizon_days=bad, models=trained["models"])
+    assert whatif.compare_spray_days(w, [WEATHER_SPRAY], horizon_days=7.0, models=trained["models"])["days_covered"].iloc[0] == 8
+
+
+def test_whatif_docstring_takes_its_limits_from_the_meta_file():
+    doc = whatif.__doc__
+    assert 'trained_on' in doc and "spray_days_seen" in doc and "doses_kgha" in doc
+    assert "one dose (2400 g/ha)" not in doc and "always sprayed on 1 March" not in doc

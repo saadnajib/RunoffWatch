@@ -51,6 +51,16 @@ SHARE_OF_DOSE_LIMITS_PCT = (0.01, 0.02, 0.05, 0.1, 0.2, 0.5)   # limits for a hi
 DEFAULT_SHARE_OF_DOSE_PCT = 0.1    # the limit the app starts with: one thousandth of the dose lost in one day
 
 
+def is_high_loss(loss_gha, rate_kgha, pct):
+    """True where a loss (g/ha) reaches `pct` percent of the dose `rate_kgha` (kg/ha): the one test for a high-loss day.
+
+    `pct` percent of a dose in kg/ha is 10 x pct x rate in g/ha (0.1 % of 2.4 kg/ha = 2.4 g/ha). A loss exactly at
+    the limit counts as high; the tiny tolerance stops rounding (2.4 >= 2.4000000000000004) from deciding.
+    Works on numbers and on arrays.
+    """
+    return np.asarray(loss_gha, dtype=float) >= 10.0 * np.asarray(pct, dtype=float) * np.asarray(rate_kgha, dtype=float) * (1 - 1e-9)
+
+
 # --------------------------------------------------------------------------- #
 # Split
 # --------------------------------------------------------------------------- #
@@ -539,7 +549,7 @@ def alarm_by_share_of_dose(P: pd.DataFrame, limits_pct=SHARE_OF_DOSE_LIMITS_PCT)
     this; only the predicted loss amount is used. Scores for all rows, for each dose and, where the
     columns `year` and `app_doy` are there, for each held-out year and each spray window.
     """
-    limit_gha = 10.0 * _rate(P)                          # 1 % of a dose in kg/ha, expressed in g/ha
+    rate = _rate(P)
     true, pred = P["loss_gha"].to_numpy(dtype=float), P["loss_pred"].to_numpy(dtype=float)
     groups = {}
     if "app_rate_kgha" in P.columns:
@@ -556,7 +566,7 @@ def alarm_by_share_of_dose(P: pd.DataFrame, limits_pct=SHARE_OF_DOSE_LIMITS_PCT)
 
     out = {}
     for pct in limits_pct:
-        pos, alarm = true >= pct * limit_gha, pred >= pct * limit_gha
+        pos, alarm = is_high_loss(true, rate, pct), is_high_loss(pred, rate, pct)
         entry = scores(pos, alarm)
         for name, g in groups.items():
             entry[name] = {k: scores(pos[g == k], alarm[g == k]) for k in sorted(set(g))}
@@ -706,6 +716,13 @@ def _classification_scores(y, s) -> dict:
 # --------------------------------------------------------------------------- #
 # Risk calendar (from trusted simulation results)
 # --------------------------------------------------------------------------- #
+RISK_RAIN_CLASSES = ([1, 5, 10, 20, 30, 50, 1000], ["1-5", "5-10", "10-20", "20-30", "30-50", "50+"])
+# the last class has no end: rain days more than a year after spraying (sprayed in autumn, rain two springs later)
+# are counted too. Until 8 Dec 2026 it ended at 366 days and those days were left out of the tables.
+RISK_TIME_CLASSES = ([0, 7, 14, 28, 56, 112, np.inf],
+                     ["week 1", "week 2", "weeks 3-4", "weeks 5-8", "weeks 9-16", "after 16 weeks"])
+
+
 def risk_calendar(clean: pd.DataFrame) -> dict[str, pd.DataFrame]:
     """When is pesticide loss likely? Uses only rows with trusted pesticide results."""
     month = pd.DatetimeIndex(clean["date"]).month
@@ -722,18 +739,14 @@ def risk_calendar(clean: pd.DataFrame) -> dict[str, pd.DataFrame]:
     by_month.index.name = "month"
     by_month.attrs["run_years"] = run_years
 
-    rain_cls = pd.cut(clean["rain_mm"], [1, 5, 10, 20, 30, 50, 1000], right=False,
-                      labels=["1-5", "5-10", "10-20", "20-30", "30-50", "50+"])
-    weeks = pd.cut(clean["days_since_app"], [0, 7, 14, 28, 56, 112, 366], right=False,
-                   labels=["week 1", "week 2", "weeks 3-4", "weeks 5-8", "weeks 9-16", "later"])
+    rain_cls = pd.cut(clean["rain_mm"], RISK_RAIN_CLASSES[0], right=False, labels=RISK_RAIN_CLASSES[1])
+    weeks = pd.cut(clean["days_since_app"], RISK_TIME_CLASSES[0], right=False, labels=RISK_TIME_CLASSES[1])
     grid = clean.groupby([weeks, rain_cls], observed=False)["high_loss"].agg(["mean", "size"])
     table = (100 * grid["mean"]).where(grid["size"] >= 200).unstack().round(2)
     table.index.name, table.columns.name = "since_spraying", "rain_today_mm"
     return {"by_month": by_month, "by_rain_and_weeks": table}
 
 
-RISK_RAIN_CLASSES = ([1, 5, 10, 20, 30, 50, 1000], ["1-5", "5-10", "10-20", "20-30", "30-50", "50+"])
-RISK_TIME_CLASSES = ([0, 7, 14, 28, 56, 112, 366], ["week 1", "week 2", "weeks 3-4", "weeks 5-8", "weeks 9-16", "later"])
 RISK_FILES = {"by_rain_and_time": "risk_by_rain_and_time_share_of_dose.csv", "by_month": "risk_by_month_share_of_dose.csv"}
 
 
@@ -750,7 +763,7 @@ def risk_by_share_of_dose(clean: pd.DataFrame, limits_pct=SHARE_OF_DOSE_LIMITS_P
     sprayed, the class columns, rain_days, high_loss_days and chance_pct (100 x high-loss days /
     rain days; the app hides cells with few rain days).
     """
-    share = 100.0 * clean["loss_gha"].to_numpy(dtype=float) / (1000.0 * _rate(clean))      # percent of the dose
+    loss, rate = clean["loss_gha"].to_numpy(dtype=float), _rate(clean)
     season = np.asarray(spray_window(clean["app_doy"])).astype(str) if "app_doy" in clean.columns else np.full(len(clean), "all")
     base = pd.DataFrame({
         "since_spraying": pd.cut(clean["days_since_app"].to_numpy(dtype=float), RISK_TIME_CLASSES[0], right=False,
@@ -762,7 +775,7 @@ def risk_by_share_of_dose(clean: pd.DataFrame, limits_pct=SHARE_OF_DOSE_LIMITS_P
     groups = [("all", np.ones(len(clean), dtype=bool))] + [(w, season == w) for w in sorted(set(season) - {"all", "other"})]
     out = {"by_rain_and_time": [], "by_month": []}
     for pct in limits_pct:
-        high = pd.Series(share >= pct, name="high")
+        high = pd.Series(is_high_loss(loss, rate, pct), name="high")
         for name, rows in groups:
             for key, by in (("by_rain_and_time", ["since_spraying", "rain_today_mm"]), ("by_month", ["month"])):
                 g = high[rows].groupby([base.loc[rows, c] for c in by], observed=False).agg(["size", "sum"])
@@ -849,6 +862,8 @@ def frozen_state(model_dir: str | Path, manifest: str | Path = FROZEN_FILE) -> d
 
     None: no fingerprint file, or the folder is not in it. Otherwise {"frozen_on", "changed"}, with
     `changed` listing the files that differ from the fingerprint or are missing (empty = unchanged).
+    Every model file (MODEL_FILES and meta.json) is checked, also when the folder's entry leaves it out:
+    a file without a fingerprint counts as changed, so an empty or partial entry never passes.
     The folders in the file are read from the repository root, which is the folder above the file's folder.
     """
     manifest = Path(manifest)
@@ -859,12 +874,17 @@ def frozen_state(model_dir: str | Path, manifest: str | Path = FROZEN_FILE) -> d
     root, here = manifest.resolve().parent.parent, Path(model_dir).resolve()
     for folder, files in (data.get("folders") or {}).items():
         if (root / folder).resolve() == here:
-            def same(name: str, wanted: str) -> bool:
+            files = files if isinstance(files, dict) else {}
+
+            def same(name: str) -> bool:
+                if not isinstance(files.get(name), str):      # no fingerprint written down: cannot be shown unchanged
+                    return False
                 try:
-                    return _sha256(here / name) == wanted
+                    return _sha256(here / name) == files[name]
                 except OSError:                       # a missing file is a change too
                     return False
-            return {"frozen_on": data.get("frozen_on"), "changed": sorted(f for f, h in files.items() if not same(f, h))}
+            names = {*MODEL_FILES.values(), "meta.json", *files}   # every model file, not only those in the entry
+            return {"frozen_on": data.get("frozen_on"), "changed": sorted(f for f in names if not same(f))}
     return None
 
 

@@ -303,7 +303,7 @@ def tab_farmer(models, error):
     days = pd.DataFrame({
         "day": [f"{pd.Timestamp(x):%a} {pd.Timestamp(x).day} {pd.Timestamp(x):%b}" for x in table["spray_date"]],
         "status": statuses,
-        "loss": [f"{ad.fmt_gha(g)} ({ad.fmt_pct_small(p)} of the dose)" if s in ("OK", "Caution", "Avoid") else "no answer"
+        "loss": [ad.fmt_loss(g, p) if s in ("OK", "Caution", "Avoid") else "no answer"
                  for g, p, s in zip(table["predicted_loss_gha"], table["loss_pct_of_dose"], statuses)],
         "flagged": table["high_loss_days"], "rain": table["rain_in_window_mm"], "rain_today": rain_on_day})
 
@@ -348,7 +348,7 @@ def tab_farmer(models, error):
     with st.expander("The numbers behind each day"):
         view = pd.DataFrame({"Spray day": [ad.fmt_day(x) for x in table["spray_date"]], "Status": statuses,
                              "Expected loss (g/ha)": table["predicted_loss_gha"],
-                             "Share of the dose": table["loss_pct_of_dose"].map(ad.fmt_pct_small),
+                             "Share of the dose": table["loss_pct_of_dose"].map(ad.fmt_share),
                              "Rain on the spray day (mm)": rain_on_day,
                              "Rain in all days counted (mm)": table["rain_in_window_mm"],
                              "High-loss days counted": table["high_loss_days"],
@@ -557,7 +557,7 @@ def show_result(weather, soil, plan, models):
     st.success(ad.headline(ranked, horizon))
     best = ranked.iloc[0]
     st.caption(f"g/ha = grams of pesticide washed off one hectare with runoff water. You spray "
-               f"{1000 * dose:,.0f} g/ha, so the lowest result is {ad.fmt_pct_small(best.loss_pct_of_dose)} of the dose.")
+               f"{1000 * dose:,.0f} g/ha, so the lowest result is {ad.fmt_share(best.loss_pct_of_dose)} of the dose.")
     show(loss_bar_chart(table))
     st.caption("A shorter bar is better. \"Days above the limit\": days that lose at least "
                f"{ad.limit_text(limit, dose)} in one day. Days with the same loss share a rank. "
@@ -565,7 +565,7 @@ def show_result(weather, soil, plan, models):
     day_by_day(weather, table, soil, models, plan, best.spray_date)
     with st.expander("All numbers as a table"):
         view = table.assign(spray_date=table["spray_date"].map(ad.fmt_day), rank=ad.rank_labels(table["rank"]),
-                            loss_pct_of_dose=table["loss_pct_of_dose"].map(ad.fmt_pct_small),
+                            loss_pct_of_dose=table["loss_pct_of_dose"].map(ad.fmt_share),
                             worst_day=table["worst_day"].map(lambda d: ad.fmt_day(d) if d else "none"))
         st.dataframe(view, hide_index=True, column_order=[
             "rank", "spray_date", "predicted_loss_gha", "loss_pct_of_dose", "rain_in_window_mm", "high_loss_days",
@@ -678,7 +678,10 @@ def tab_risk():
                "day. A darker cell means a higher chance." if colors()["ink_high"] == "#ffffff" else
                "Read it like a calendar: pick the row for the time since spraying and the column for the rain of the "
                "day. A lighter cell means a higher chance.")
-    st.caption(f"Counted: {int(grid['rain_days'].sum()):,} simulated rain days of single fields; sprayings: {choice}. "
+    left_out = (" This table was made before 8 Dec 2026: its last row stops one year after spraying, and the rain days "
+                "after that are not counted. Run `calendar` again to count them."
+                if grid.attrs.get("ends_after_a_year") else "")
+    st.caption(f"Counted: {int(grid['rain_days'].sum()):,} simulated rain days of single fields; sprayings: {choice}.{left_out} "
                f"A high-loss day loses at least {ad.fmt_pct_small(limit)} of the dose. Cells with fewer than "
                f"{ad.RISK_MIN_DAYS} rain days show \"too few\". Winter cereals and Flufenacet only.")
 
@@ -794,12 +797,12 @@ def tab_quality():
     if by_year is not None:
         for key, name in series.items():
             if key in by_year.columns:
-                parts.append(pd.DataFrame({"year": by_year["test_year"].astype(str), "score": name,
+                parts.append(pd.DataFrame({"year": by_year["test_year"].map(lambda y: ad.sim_year_text(y, short=True)), "score": name,
                                            "value": pd.to_numeric(by_year[key], errors="coerce")}))
     for key, name in [("precision", "Alarms that are right"), ("recall", "High-loss days found")]:
         years = ad.dig(alarm, "by_year") or {}
         if years:
-            parts.append(pd.DataFrame({"year": [str(y) for y in years], "score": name,
+            parts.append(pd.DataFrame({"year": [ad.sim_year_text(y, short=True) for y in years], "score": name,
                                        "value": [ad.number(ad.dig(v, key)) for v in years.values()]}))
     with st.expander("Year by year"):
         long = pd.concat(parts).dropna() if parts else pd.DataFrame()
@@ -809,15 +812,16 @@ def tab_quality():
             names = list(dict.fromkeys(long["score"]))
             low = ad.axis_floor(long["value"].min())
             show(alt.Chart(long, height=300).mark_line(point=alt.OverlayMarkDef(size=50), strokeWidth=2)
-                 .encode(x=alt.X("year:O", title="Year that was hidden from the copy", axis=alt.Axis(labelAngle=0)),
+                 .encode(x=alt.X("year:O", title="Simulated year that was hidden from the copy (year of its weather)",
+                                 axis=alt.Axis(labelAngle=0, labelLimit=140)),
                          y=alt.Y("value:Q", title="Score (1 = perfect)",
                                  scale=alt.Scale(domain=[low, 1], nice=False, zero=False)),
                          color=alt.Color("score:N", title=None, sort=names,
                                          scale=alt.Scale(domain=names, range=colors()["cat"][:len(names)]),
                                          legend=alt.Legend(orient="top", labelLimit=300)),
-                         tooltip=[alt.Tooltip("year:O", title="Year"), alt.Tooltip("score:N", title="Score"),
+                         tooltip=[alt.Tooltip("year:O", title="Simulated year"), alt.Tooltip("score:N", title="Score"),
                                   alt.Tooltip("value:Q", title="Value", format=".3f")]))
-            st.caption("A year holds only a handful of storms, so the scores differ between years."
+            st.caption("A year holds only a handful of storms, so the scores differ between years. " + ad.YEAR_SHIFT_NOTE
                        + (f" The vertical axis runs from {low:g} to 1, not from 0, so small differences "
                           "look larger than they are." if low > 0 else ""))
 
@@ -851,9 +855,10 @@ def tab_quality():
         years = [int(y) for y in ad.dig(cv, "held_out_years", default=[]) if ad.number(y) is not None]
         if years:
             st.markdown(
-                f"Each of the {len(years)} years {min(years)}-{max(years)} was hidden once. The models learned "
+                f"Each of {ad.sim_years_text(years)} was hidden once. The models learned "
                 "from the other years. The weather files of the test fields were never used in training. "
-                f"The test covers {ad.number(ad.dig(cv, 'rows_scored')) or 0:,.0f} rain days of single fields.")
+                f"The test covers {ad.number(ad.dig(cv, 'rows_scored')) or 0:,.0f} rain days of single fields. "
+                + ad.YEAR_SHIFT_NOTE)
         else:
             st.info(NOT_YET.format(what="`cv_summary.json`"))
         fig = SET["figures"] / "m2_loss_surrogate.png"
@@ -886,7 +891,7 @@ def tab_spray_date():
                  "Mean share of the dose lost in the season after spraying.", between(spring))
             card(b, "Sprayed in autumn", pct(autumn["mean"]) + " of the dose",
                  "Mean share of the dose lost in the season after spraying.", between(autumn))
-            card(c, "Autumn compared with spring", f"about {autumn['mean'] / spring['mean']:.0f} times more",
+            card(c, "Autumn compared with spring", ad.ratio_text(autumn["mean"] / spring["mean"]),
                  "Mean share lost after autumn spraying divided by the mean after spring spraying.")
         tips = [alt.Tooltip("half:N", title="Sprayed"),
                 alt.Tooltip("mean_pct_of_dose_lost:Q", title="Mean % of dose lost", format=".3f")]
@@ -960,6 +965,9 @@ def tab_france():
     fields = ad.dig(summary, "fields")
     st.markdown(f"This run assumes every field is **{ad.spraying_text(ad.dig(summary, 'spraying'))}**, every year"
                 + (f" ({int(fields):,} fields)." if ad.number(fields) else "."))
+    st.caption("Years here are real calendar years. " + ad.YEAR_SHIFT_NOTE + " So the training years are 2006-2015 "
+               f"here, and the tab \"{TAB_QUALITY}\" names its test years both ways, for example "
+               f"{ad.sim_year_text(1991)}.")
 
     periods = ad.dig(summary, "by_period")
     if isinstance(periods, dict) and periods:
