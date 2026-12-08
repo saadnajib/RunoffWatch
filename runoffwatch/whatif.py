@@ -3,15 +3,22 @@ What-if tool: "given this weather, what happens if I spray on day X?"
 
 Uses the trained surrogate (runoff model x concentration model). No PRZM run is needed.
 
-LIMITS - the tool can only answer what the training simulations cover:
+LIMITS - the tool can only answer what the training simulations cover. What the loaded models
+have seen is written in their meta.json under "trained_on" (spray days of the year, doses, the
+range of every input); `check_inputs` and `weather_range_notes` compare each question with it:
 
-* one pesticide (Flufenacet), one dose (2400 g/ha), one crop (winter cereals),
-  always sprayed on 1 March. Other products, doses or crops need new PRZM runs.
-* spray dates are therefore only meaningful in late winter / early spring;
-  `check_inputs` warns outside February-April. Even inside that window, moving the
-  spray day is an extrapolation: in training, "days since spraying" and the calendar
-  date always moved together.
-* soil settings are checked one by one against the training range. Combinations that
+* one pesticide (Flufenacet) and one crop (winter cereals). Other products or crops need new
+  PRZM runs.
+* spray days: only the days of the year in "spray_days_seen". The standard models in models/ were
+  trained on runs sprayed on 1 March only; the varied models in models/varied/ (used by the app and,
+  by default, by `python -m runoffwatch whatif`) also on days in late winter/spring and in autumn.
+  A spray day more than ten days from every day seen gets a warning. With models that only know
+  1 March, "days since spraying" and the calendar date always moved together in training, so
+  moving the spray day is an extrapolation.
+* doses: only the doses in "doses_kgha". Models that know one dose scale the result in proportion
+  to the dose; a dose outside the trained range gets a warning (the app and the command line
+  refuse it).
+* soil settings and weather are checked one by one against "feature_ranges". Combinations that
   never occur together in the training runs are not detected.
 * it reproduces PRZM, a model. It was not checked against field measurements.
 """
@@ -25,7 +32,7 @@ import numpy as np
 import pandas as pd
 
 from .features import DEFAULT_RATE_KGHA, MIN_RAIN_MM, weather_features
-from .models import DEFAULT_SHARE_OF_DOSE_PCT, conc_per_mm, load_models
+from .models import DEFAULT_SHARE_OF_DOSE_PCT, conc_per_mm, is_high_loss, load_models
 from .przm_inp import SOIL_FEATURES
 
 # Median field of the training runs (close to the standard FOCUS R1 soil).
@@ -192,7 +199,7 @@ def predict_days(weather: pd.DataFrame, spray_date, soil: dict | None = None, mo
         out.loc[rainy, "runoff_mm"] = runoff
         out.loc[rainy, "loss_gha"] = runoff * np.where(conc > meta["conc_floor"] * 1.01, conc, 0.0)
     limit_gha = 10.0 * high_loss_pct_of_dose * rate_kgha     # percent of a dose in kg/ha, expressed in g/ha
-    out["high_loss_day"] = out["loss_gha"] >= limit_gha
+    out["high_loss_day"] = is_high_loss(out["loss_gha"].to_numpy(), rate_kgha, high_loss_pct_of_dose)
     out.attrs["notes"] = notes
     out.attrs["high_loss_limit_gha"] = limit_gha
     return out
@@ -208,13 +215,29 @@ def compare_spray_days(weather: pd.DataFrame, candidates, horizon_days: int = 14
     counts them). Lower is better. `high_loss_days` counts the days that lose at least `high_loss_pct_of_dose`
     percent of the dose. Only candidates whose whole window lies inside the weather table are
     ranked; a shorter window would look better only because it adds up fewer days.
+    Raises ValueError when `horizon_days` is below 1 or a candidate lies outside the weather table.
     `.attrs["notes"]` lists every warning about inputs outside what the models have seen, including weather
     in the windows that is outside the training range (`weather_range_notes`).
     """
-    models = models or load_models(model_dir)
+    try:
+        whole = float(horizon_days) == int(horizon_days)
+    except (TypeError, ValueError, OverflowError):
+        whole = False
+    if not (whole and horizon_days >= 1):
+        raise ValueError(f"the days after the spray day to add up must be a whole number of at least 1, not {horizon_days!r}")
     w = prepare_weather(weather)
+    candidates = pd.to_datetime(list(candidates))
+    inside = candidates[candidates.isin(w.index)]
+    if inside.empty:
+        raise ValueError(f"no candidate spray day lies inside the weather table ({w.index[0].date()} to "
+                         f"{w.index[-1].date()})" + (f"; the candidates start on {candidates[0].date()}" if len(candidates) else ""))
+    if len(inside) < len(candidates):
+        raise ValueError(f"{len(candidates) - len(inside)} candidate spray day(s) lie outside the weather table "
+                         f"({w.index[0].date()} to {w.index[-1].date()})")
+    horizon_days = int(horizon_days)
+    models = models or load_models(model_dir)
     rows, notes, window_days = [], [], set()
-    for c in pd.to_datetime(list(candidates)):
+    for c in candidates:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             days = predict_days(w, c, soil, models, rate_kgha=rate_kgha, high_loss_pct_of_dose=high_loss_pct_of_dose)

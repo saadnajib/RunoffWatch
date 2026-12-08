@@ -160,6 +160,9 @@ spray dates and doses it is as good as the surrogate (section 4).
 the models are trained without that year and tested on it, using only weather
 files that were also kept out of training (163 of the 740). The scores below
 are for all nine held-out years together, with the range over the years.
+The years are PRZM's labels. The weather of the runs is really that of 16 years later
+(DATA_REPORT.md), so simulated year 1991 has the weather of 2007 and 1999 that of 2015. The app
+names the test years both ways, for example "simulated year 1991 (weather of 2007)".
 Application year 1990 is no longer tested: it is the warm-up year, and too few trusted rows are
 left in it (see the warm-up block at the top). (On the delivered data there were nine years,
 1990-1998: the last year, 1999, was never trusted there.)
@@ -697,6 +700,16 @@ sprayings:
 | Weeks 9-16 | 0 | 0 | 0 | 1 | 12 | 37 |
 | Later | 0 | 0 | 0 | 0 | 0 | 2 |
 
+The row "Later" in these stored tables ends 366 days after spraying: rain days more than a year
+after spraying (sprayed in autumn, rain two springs later) were left out. This was found in the
+code review of 8 Dec 2026. The code now counts them in a last row called "after 16 weeks", but the
+stored tables were not made again, because the feature tables are only on the project PC. Run
+`python -m runoffwatch --dataset varied calendar` and `python -m runoffwatch calendar` there. The
+left-out days hold no high-loss day, so the high-loss days counted do not change; the last row gets
+more rain days, so its chances can only fall, and the rows of the first 16 weeks stay the same.
+Until then the app calls the last row "Weeks 17-52" and says under the table that later days are
+not counted.
+
 In the first two weeks after spraying a day with 20 mm of rain or more is more likely than not a
 high-loss day. A medium rain of 10-20 mm is much more dangerous in week 1 after autumn spraying
 (37 %) than after spring spraying (4 %). After about two months only heavy rain matters. The
@@ -711,16 +724,32 @@ and [`results/varied/risk_by_month_share_of_dose.csv`](results/varied/risk_by_mo
 `streamlit run app.py`, or `python -m runoffwatch whatif --weather my.csv`.
 
 Input: a daily weather table (about 30 days of history plus the forecast) and
-a soil. Output: predicted pesticide loss in the 14 days after each candidate
-spray day. Since 26 Nov 2026 a high-loss day in the app is a day above a chosen share of the
+a soil. Output: for each candidate spray day, the predicted pesticide loss on the spray day and
+the days after it, added up. In "Pick a spray day" and in `whatif --horizon` the start value is
+14 days after the spray day, so 15 days in all; in "Should I spray?" it is 7 days after it, so 8
+days in all (setting "Days after the spray day to add up", 3 to 7). Since 26 Nov 2026 a high-loss day in the app is a day above a chosen share of the
 dose (start value 0.1 %).
 
 **Which models it uses (25 Nov 2026).** The app uses the models in `models/varied/` when that
-folder is there (on the command line: `python -m runoffwatch --dataset varied whatif`). These models have seen other spray days and doses: spray days from 15 Feb to
+folder is there. Since 8 Dec 2026 `python -m runoffwatch whatif` uses the same models as the app
+unless `--models` or `--dataset` is given, and, like the app, refuses a dose outside the trained
+doses. These models have seen other spray days and doses: spray days from 15 Feb to
 30 Apr and from 1 Oct to 30 Nov, and doses of 0.24, 1.2 and 2.4 kg/ha (section 4). Inside those
 windows and doses it can compare spray days and doses. Outside them (for example spraying in June)
 it is a guess. Without `models/varied/` it falls back to the models in `models/`, which only know
 spraying on 1 March with 2.4 kg/ha.
+
+**The farmer tab "Should I spray?" after the review of 8 Dec 2026.** It no longer asks for the
+slope: in PRZM the amount of runoff water comes from the curve number and does not depend on
+slope (slope only changes soil erosion), and the models give the slope about zero weight. A
+forecast kept from an earlier request is used only when the weather service cannot be reached: if
+it is 1-2 days old, its days before today are never checked (the rain chart marks them "Old
+forecast"); if it is older, there is no answer, only "the forecast is too old". A "Wait" answer
+names why the earlier days are not good. Outside the spray season the hint only offers days that
+can be chosen, or names the start of the next season. New warnings: weather on the rain days
+checked outside the training range, a place outside France, and latitude and longitude that look
+swapped. Places with the same name are told apart by district or coordinates. The status texts
+say "from the spray day to N days after it".
 
 Keep in mind: the surrogate copies PRZM's fixed crop calendar (emergence 12 Nov). It can say which
 of two days is better in PRZM, but a step around 12 November is a property of the scenario, not
@@ -730,9 +759,10 @@ of a real field ([section 4](#what-przm-says-about-the-spray-date-and-why)).
 
 In the built-in made-up example a storm front arrives on 9-12 March. The app
 compares spraying on each day from 6 to 15 March. Spraying on 15 March, after
-the storm, loses 0.010 g/ha in the following 14 days. Spraying on 9 March
+the storm, loses 0.010 g/ha on the spray day and the 14 days after it. Spraying on 9 March
 puts the storm right after the spraying and loses 26.1 g/ha. (Screenshot of
-26 Nov 2026, models trained on the varied runs, dose 2.4 kg/ha.)
+26 Nov 2026, models trained on the varied runs, dose 2.4 kg/ha; the two numbers were checked
+again with the code of 8 Dec 2026 and are unchanged.)
 
 ## 7. Limits
 

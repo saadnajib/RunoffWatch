@@ -163,7 +163,7 @@ def risk_table() -> pd.DataFrame:
         for sprayed, extra in (("all", 0), ("spring (Feb-Apr)", -10)):
             for i, time in enumerate(ad.RISK_TIME):
                 for j, rain in enumerate(ad.RISK_RAIN):
-                    days = 150 if (time, rain) == ("later", "50+") else 1000          # one cell with too few rain days
+                    days = 150 if (time, rain) == ("after 16 weeks", "50+") else 1000          # one cell with too few rain days
                     chance = max(0, min(100, 25 * j - 15 * i + shift + extra))
                     rows.append({"limit_pct": limit, "sprayed": sprayed, "since_spraying": time, "rain_today_mm": rain,
                                  "rain_days": days, "high_loss_days": days * chance // 100})
@@ -310,14 +310,25 @@ def test_risk_grid_and_rule_of_thumb():
     assert len(g) == 36 and list(dict.fromkeys(g["time"]))[0] == "Week 1" and list(dict.fromkeys(g["rain"]))[-1] == "50+ mm"
     assert ad.risk_chance(g, "week 1", "20-30") == 75 and ad.risk_chance(g, "week 2", "20-30") == 60
     assert g.loc[(g.since_spraying == "week 1") & (g.rain_today_mm == "20-30"), "label"].item() == "75%"
-    few = g[(g.since_spraying == "later") & (g.rain_today_mm == "50+")].iloc[0]
+    few = g[(g.since_spraying == "after 16 weeks") & (g.rain_today_mm == "50+")].iloc[0]
     assert few["label"] == "too few" and few["chance"] != few["chance"]              # fewer than 200 rain days: not shown
-    assert ad.risk_chance(g, "later", "50+") is None and ad.risk_chance(g, "week 9", "50+") is None
+    assert ad.risk_chance(g, "after 16 weeks", "50+") is None and ad.risk_chance(g, "week 9", "50+") is None
     # week 1: 0, 25, 50, 75 ...; week 2: 0, 10, 35, 60 ... -> both reach 50 % from the class 20-30 mm
     assert ad.rule_of_thumb(g) == 20
     assert ad.rule_of_thumb(ad.risk_grid(t, 0.5, "spring (Feb-Apr)")) == 50          # stricter limit: only the heaviest rain
     assert ad.rule_of_thumb(g, level=101) is None
     assert ad.risk_grid(t, 0.2, "all").empty and ad.risk_grid(t, 0.1, "autumn (Oct-Nov)").empty
+    assert g.attrs["ends_after_a_year"] is False and list(dict.fromkeys(g["time"]))[-1] == "After 16 weeks"
+
+
+def test_risk_grid_reads_an_old_table_whose_last_row_ends_after_a_year():
+    """Tables written before 8 Dec 2026 call the last row 'later' and stop 366 days after spraying: still shown,
+    under a name that says where it ends, and marked so that the caption can say days are missing."""
+    old = risk_table().replace({"since_spraying": {"after 16 weeks": "later"}})
+    g = ad.risk_grid(old, 0.1, "all")
+    assert len(g) == 36 and g.attrs["ends_after_a_year"] is True
+    assert list(dict.fromkeys(g["time"]))[-1] == "Weeks 17-52"
+    assert ad.risk_chance(g, "after 16 weeks", "1-5") == ad.risk_chance(ad.risk_grid(risk_table(), 0.1, "all"), "after 16 weeks", "1-5")
 
 
 # --------------------------------------------------------------------------- #
@@ -748,3 +759,65 @@ def test_app_without_models(tmp_path, monkeypatch):
     at = run_app(tmp_path, monkeypatch)
     assert not at.exception, [e.value for e in at.exception]
     assert any("could not be loaded" in e for e in errors(at))
+
+
+# --------------------------------------------------------------------------- #
+# Code review of 8 Dec 2026
+# --------------------------------------------------------------------------- #
+def test_simulated_years_are_named_with_the_year_of_their_weather():
+    """The runs are labelled 1990-1999 but hold the weather of 2006-2015 (docs/DATA_REPORT.md)."""
+    from runoffwatch.longrun import YEAR_SHIFT
+    assert ad.YEAR_SHIFT == YEAR_SHIFT == 16
+    assert ad.sim_year_text(1991) == "simulated year 1991 (weather of 2007)"
+    assert ad.sim_year_text("1999", short=True) == "1999 (weather 2015)"
+    assert ad.sim_year_text("all") == "all"
+    assert ad.sim_years_text(range(1991, 2000)) == "the 9 simulated years 1991-1999 (weather of 2007-2015)"
+    assert ad.sim_years_text([1994]) == "the simulated year 1994 (weather of 2010)"
+    assert "2006-2015" in ad.YEAR_SHIFT_NOTE and "1990-1999" in ad.YEAR_SHIFT_NOTE
+
+
+def test_tiny_losses_and_small_ratios_read_right():
+    assert ad.fmt_loss(0.0004) == ad.fmt_loss(0.0, 0.0) == "practically none (less than 0.001 g/ha)"
+    assert ad.fmt_loss(2.4, 0.1) == "2.40 g/ha (0.1% of the dose)"
+    assert ad.fmt_loss(0.003, 0.0) == "0.003 g/ha (less than 0.001% of the dose)"
+    assert ad.fmt_share(0) == "less than 0.001%" and ad.fmt_share(0.05) == "0.05%"
+    ranked = pd.DataFrame({"spray_date": pd.to_datetime(["2026-03-03", "2026-03-04"]).date,
+                           "predicted_loss_gha": [0.0, 0.0004]})
+    text = ad.headline(ranked, 14)
+    assert "0.00 g/ha" not in text and "**practically none (less than 0.001 g/ha)**" in text
+    assert ad.ratio_text(3.2) == "about 3 times more" and ad.ratio_text(1.6) == "about 1.6 times more"
+    assert ad.ratio_text(1.49) == ad.ratio_text(1.0) == ad.ratio_text(0.7) == "about the same"
+    assert ad.ratio_text(0.5) == "about 2 times less" and ad.ratio_text(0.1) == "about 10 times less"
+    assert ad.ratio_text(None) == "n/a"
+
+
+@needs_models
+def test_tabs_name_the_simulated_year_and_its_weather_year(monkeypatch):
+    res = ROOT / ad.model_set(ROOT)["results"]
+    at = run_app(ROOT, monkeypatch)
+    assert not at.exception, [e.value for e in at.exception]
+    body = texts(at)
+    if (res / "cv_summary.json").is_file():
+        assert "Each of the 9 simulated years 1991-1999 (weather of 2007-2015) was hidden once." in body
+        assert "years 1991-1999 was hidden once" not in body
+    if list(res.glob("**/france_summary.json")):
+        assert "Years here are real calendar years." in body and "simulated year 1991 (weather of 2007)" in body
+    assert body.count(ad.YEAR_SHIFT_NOTE) >= 2
+    autumn = {m.label: m.value for m in at.metric}.get("Autumn compared with spring")
+    if autumn is not None:
+        assert autumn.startswith("about") and ("times" in autumn or autumn == "about the same")
+
+
+@needs_models
+def test_risk_tab_says_when_its_table_leaves_out_days(tmp_path, monkeypatch):
+    shutil.copytree(ROOT / "models", tmp_path / "models", ignore=shutil.ignore_patterns("delivered", "lstm.pt"))
+    res = tmp_path / ad.model_set(tmp_path)["results"].relative_to(tmp_path)
+    res.mkdir(parents=True)
+    risk_table().replace({"since_spraying": {"after 16 weeks": "later"}}).to_csv(
+        res / "risk_by_rain_and_time_share_of_dose.csv", index=False)
+    at = run_app(tmp_path, monkeypatch)
+    assert not at.exception, [e.value for e in at.exception]
+    assert "the rain days after that are not counted" in texts(at)
+    risk_table().to_csv(res / "risk_by_rain_and_time_share_of_dose.csv", index=False)
+    at = run_app(tmp_path, monkeypatch)
+    assert not at.exception and "not counted" not in texts(at)

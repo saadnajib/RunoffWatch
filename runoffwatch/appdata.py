@@ -21,6 +21,11 @@ from .paths import DATASETS
 CAUTION = ("These numbers copy the simulator PRZM with one crop (winter cereals) and a fixed crop "
            "calendar. They are not field measurements.")
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+# The simulated years are labelled 1990-1999, but their weather is the real weather of 2006-2015 (docs/DATA_REPORT.md;
+# the same number as longrun.YEAR_SHIFT).
+YEAR_SHIFT = 16
+YEAR_SHIFT_NOTE = ("The simulations label their years 1990-1999, but their weather is the real weather of 2006-2015: "
+                   f"add {YEAR_SHIFT} to a simulated year to get the year of its weather.")
 MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August",
                "September", "October", "November", "December"]
 
@@ -144,6 +149,38 @@ def fmt_pct(x, decimals: int = 1, share: bool = False) -> str:
     return f"{100 * x if share else x:.{decimals}f}%"
 
 
+def fmt_loss(gha, pct_of_dose=None) -> str:
+    """A loss for a sentence: '2.40 g/ha (0.1% of the dose)'; below 0.001 g/ha 'practically none (less than 0.001 g/ha)',
+    as in the farmer tab, so a tiny loss never reads '0.00 g/ha' or '0% of the dose'."""
+    x = number(gha)
+    if x is None:
+        return "n/a"
+    if abs(x) < 0.001:
+        return "practically none (less than 0.001 g/ha)"
+    return fmt_gha(x) + (f" ({fmt_share(pct_of_dose)} of the dose)" if number(pct_of_dose) is not None else "")
+
+
+def fmt_share(pct_of_dose) -> str:
+    """A share of the dose that was rounded before (`loss_pct_of_dose` has 4 decimals): 0 -> 'less than 0.001%'."""
+    x = number(pct_of_dose)
+    return "less than 0.001%" if x == 0 else fmt_pct_small(x)
+
+
+def ratio_text(ratio) -> str:
+    """How two amounts compare, in words: 3.2 -> 'about 3 times more', 1.2 -> 'about the same', 0.4 -> 'about 2.5 times less'.
+
+    From 1/1.5 to 1.5 the two count as about the same; below that the inverse is given as 'times less'."""
+    r = number(ratio)
+    if r is None or r < 0:
+        return "n/a"
+    if r == 0:
+        return "none at all"
+    if 1 / 1.5 < r < 1.5:
+        return "about the same"
+    times = lambda v: f"{v:.0f}" if v >= 3 else f"{v:.1f}".removesuffix(".0")  # noqa: E731
+    return f"about {times(r)} times more" if r >= 1.5 else f"about {times(1 / r)} times less"
+
+
 def fmt_pct_small(x) -> str:
     """A small percentage of the dose: one decimal from 0.1%, two significant digits down to 0.001%
     (0.078 -> '0.078%'), and 'less than 0.001%' below that."""
@@ -155,6 +192,28 @@ def fmt_pct_small(x) -> str:
     if abs(x) >= 0.1:
         return f"{x:.1f}%"
     return f"{x:.2g}%" if abs(x) >= 0.001 else "less than 0.001%"
+
+
+def sim_year_text(year, short: bool = False) -> str:
+    """A simulated year with the year of its weather: 1991 -> 'simulated year 1991 (weather of 2007)'.
+
+    short=True: '1991 (weather 2007)', for chart axes. Text that is not a year is returned unchanged."""
+    y = number(year)
+    if y is None or y != int(y):
+        return str(year)
+    y = int(y)
+    return f"{y} (weather {y + YEAR_SHIFT})" if short else f"simulated year {y} (weather of {y + YEAR_SHIFT})"
+
+
+def sim_years_text(years) -> str:
+    """'the 9 simulated years 1991-1999 (weather of 2007-2015)' from a list of simulated years."""
+    ys = sorted({int(y) for y in (number(x) for x in years) if y is not None})
+    if not ys:
+        return "no year"
+    if len(ys) == 1:
+        return f"the {sim_year_text(ys[0])}"
+    return (f"the {len(ys)} simulated years {ys[0]}-{ys[-1]} "
+            f"(weather of {ys[0] + YEAR_SHIFT}-{ys[-1] + YEAR_SHIFT})")
 
 
 def fmt_int(x) -> str:
@@ -375,10 +434,7 @@ def farmer_answer(table: pd.DataFrame, statuses, horizon: int, today=None, rain_
         return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
 
     def loss(row) -> str:
-        if row.predicted_loss_gha < 0.001:           # the table is rounded to 0.001 g/ha: this is not "exactly nothing"
-            return "practically none (less than 0.001 g/ha)"
-        share = "less than 0.001%" if row.loss_pct_of_dose == 0 else fmt_pct_small(row.loss_pct_of_dose)
-        return f"{fmt_gha(row.predicted_loss_gha)} ({share} of the dose)"
+        return fmt_loss(row.predicted_loss_gha, row.loss_pct_of_dose)    # never "0.00 g/ha": the table is rounded
 
     def why_not_earlier(earlier: pd.DataFrame) -> str:
         reasons = []
@@ -439,7 +495,11 @@ def farmer_answer(table: pd.DataFrame, statuses, horizon: int, today=None, rain_
 # Risk calendar
 # --------------------------------------------------------------------------- #
 RISK_RAIN = ["1-5", "5-10", "10-20", "20-30", "30-50", "50+"]                           # rain on the day, mm
-RISK_TIME = ["week 1", "week 2", "weeks 3-4", "weeks 5-8", "weeks 9-16", "later"]      # since the last spraying
+RISK_TIME = ["week 1", "week 2", "weeks 3-4", "weeks 5-8", "weeks 9-16", "after 16 weeks"]   # since the last spraying
+# Tables written by `calendar` before 8 Dec 2026 call the last row "later", and it ends 366 days after spraying:
+# rain days more than a year after spraying are not in them. The app shows such a row as RISK_OLD_LAST_ROW.
+RISK_OLD_LAST = "later"
+RISK_OLD_LAST_ROW = "weeks 17-52"
 RISK_MIN_DAYS = 200           # a chance from fewer rain days than this is not shown
 
 
@@ -455,18 +515,25 @@ def risk_grid(table: pd.DataFrame, limit_pct, sprayed: str = "all", min_days: in
 
     Columns: time, rain (labels for the chart), rain_days, high_loss_days, chance (percent; NaN when
     the cell has fewer than `min_days` rain days) and label ('78%', or 'too few'). Empty if nothing matches.
+    `.attrs["ends_after_a_year"]` is True when the table is an old one whose last row stops 366 days after
+    spraying (rain days later than that are not counted in it); see RISK_OLD_LAST.
     """
     t = table[(table["limit_pct"].astype(float).round(6) == round(float(limit_pct), 6)) & (table["sprayed"] == sprayed)]
+    old = bool((t["since_spraying"] == RISK_OLD_LAST).any())
+    t = t.assign(since_spraying=t["since_spraying"].replace({RISK_OLD_LAST: RISK_TIME[-1]}))
     t = t[t["since_spraying"].isin(RISK_TIME) & t["rain_today_mm"].isin(RISK_RAIN)].copy()
     if t.empty:
         return pd.DataFrame(columns=["time", "rain", "rain_days", "high_loss_days", "chance", "label"])
     t["chance"] = (100.0 * t["high_loss_days"] / t["rain_days"]).where(t["rain_days"] >= min_days)
     t["label"] = [f"{c:.0f}%" if c == c else "too few" for c in t["chance"]]
-    t["time"] = t["since_spraying"].map(lambda v: v[:1].upper() + v[1:])
+    t["time"] = t["since_spraying"].map(lambda v: (RISK_OLD_LAST_ROW if old and v == RISK_TIME[-1] else v))
+    t["time"] = t["time"].map(lambda v: v[:1].upper() + v[1:])
     t["rain"] = t["rain_today_mm"].map(lambda v: f"{v} mm")
     order = {v: i for i, v in enumerate(RISK_TIME)}, {v: i for i, v in enumerate(RISK_RAIN)}
     t = t.sort_values(["since_spraying", "rain_today_mm"], key=lambda col: col.map(order[0] if col.name == "since_spraying" else order[1]))
-    return t[["time", "rain", "since_spraying", "rain_today_mm", "rain_days", "high_loss_days", "chance", "label"]].reset_index(drop=True)
+    out = t[["time", "rain", "since_spraying", "rain_today_mm", "rain_days", "high_loss_days", "chance", "label"]].reset_index(drop=True)
+    out.attrs["ends_after_a_year"] = old
+    return out
 
 
 def risk_chance(grid: pd.DataFrame, time: str, rain: str) -> float | None:
@@ -603,9 +670,9 @@ def headline(ranked: pd.DataFrame, horizon: int) -> str:
     ties = int((r["predicted_loss_gha"] == best.predicted_loss_gha).sum()) - 1
     also = f" (and {ties} other day{'s' if ties > 1 else ''} with the same loss)" if ties else ""
     text = (f"Lowest predicted loss: spraying on **{fmt_day(best.spray_date)}**{also}: "
-            f"**{fmt_gha(best.predicted_loss_gha)}** on {window_text(horizon)}.")
+            f"**{fmt_loss(best.predicted_loss_gha)}** on {window_text(horizon)}.")
     if len(r) > 1:
-        text += f" Highest: spraying on **{fmt_day(worst.spray_date)}**: **{fmt_gha(worst.predicted_loss_gha)}**."
+        text += f" Highest: spraying on **{fmt_day(worst.spray_date)}**: **{fmt_loss(worst.predicted_loss_gha)}**."
     return text
 
 

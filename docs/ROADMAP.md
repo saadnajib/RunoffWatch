@@ -4,7 +4,7 @@ Updated after the project presentation (4 Nov 2026), the first full run on
 the real data (12 Nov 2026), the second round of work (16 Nov 2026) and the corrected re-run with
 retrained models (23 Nov 2026), the rerun of all models and tests with the warm-up rule
 (25 Nov 2026, evening), the frozen models and the dose check (26-27 Nov 2026), the risk calendar
-and farmer tabs (29-30 Nov 2026), and the state on 8 Dec 2026. Results so far: [DATA_REPORT.md](DATA_REPORT.md),
+and farmer tabs (29-30 Nov 2026), and the state and code review on 8 Dec 2026. Results so far: [DATA_REPORT.md](DATA_REPORT.md),
 [MODEL_REPORT.md](MODEL_REPORT.md).
 
 **What the supervisor asked for, and where it stands**
@@ -68,6 +68,15 @@ spray days for a weather table and a soil.
       itself (`runoffwatch/weather.py`, Open-Meteo), checks nine spray days and gives one answer
 - [x] Real forecast weather fed in: the live forecast works on the project PC (tried 30 Nov 2026);
       not yet tried on other machines or on a phone
+- [x] Code review (8 Dec 2026): the app builds the same features as training, no leak between
+      training and test data; 7 faults in the farmer tab fixed (no slope question, old forecasts,
+      reasons for "Wait", season hint, new warnings, places with the same name) and 8 smaller faults
+      (year labels, command-line errors, `whatif` uses the app's models, one test for a high-loss
+      day, risk calendar counts days more than a year after spraying, stronger frozen-model check,
+      wording of tiny losses and of the spring/autumn ratio)
+- [ ] Run `python -m runoffwatch --dataset varied calendar` and `python -m runoffwatch calendar`
+      again on the project PC, so that the stored risk tables also count rain days more than a
+      year after spraying
 
 Still to do:
 - [ ] Show uncertainty (for example a range from several forecast members)

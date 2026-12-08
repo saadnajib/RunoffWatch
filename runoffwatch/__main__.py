@@ -29,7 +29,8 @@ Commands (run in this order):
   france     surrogate on 46 years of Agri4Cast weather for France -> <results>/france_*.csv
   calendar   risk calendar with the high-loss limit as a share of the dose -> <results>/risk_by_*_share_of_dose.csv
   check      score the FROZEN models on runs they were not trained on -> <results>/new_runs_check.json
-  whatif     spray-day comparison from a weather file (uses the trained surrogate in <models>)
+  whatif     spray-day comparison from a weather file; uses the same models as the app (models/varied if it
+             exists, else models/) unless --models or --dataset is given
   design     run files for new simulations (spray date, dose, substance); nothing is uploaded
   run        analyse a single run folder (tables + plots)
   labelcheck Task 1 on runs labelled by another group: our verdict vs theirs -> <results>/labelled_runs_check.*
@@ -63,12 +64,58 @@ TEST_ONLY_REFUSED = ("train", "lstm", "design", "france", "calendar")     # comm
 DS = " (default: from --dataset)"
 
 
+# --------------------------------------------------------------------------- #
+# Argument types: a wrong value gives a one-line message from argparse, not a traceback
+# --------------------------------------------------------------------------- #
+def positive_int(text: str) -> int:
+    try:
+        v = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"'{text}' is not a whole number") from None
+    if v < 1:
+        raise argparse.ArgumentTypeError(f"must be 1 or more, not {v}")
+    return v
+
+
+def positive_float(text: str) -> float:
+    try:
+        v = float(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"'{text}' is not a number") from None
+    if not (v > 0 and v != float("inf")):
+        raise argparse.ArgumentTypeError(f"must be a number above 0, not {text}")
+    return v
+
+
+def iso_date(text: str) -> str:
+    """A date written YYYY-MM-DD (kept as text; checked here)."""
+    from datetime import date
+    try:
+        date.fromisoformat(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"'{text}' is not a date written YYYY-MM-DD, for example 2026-03-01") from None
+    return text
+
+
+def day_month(text: str) -> str:
+    """A day of the year written day.month, for example 01.03 or 15.10."""
+    m = re.fullmatch(r"(\d{1,2})\.(\d{1,2})", text.strip())
+    if not m:
+        raise argparse.ArgumentTypeError(f"'{text}' is not written day.month, for example 01.03 or 15.10")
+    from datetime import date
+    try:
+        date(2001, int(m.group(2)), int(m.group(1)))        # 2001: not a leap year, so 29.02 is refused
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"'{text}' is not a day of the year (day.month, 29.02 is not allowed)") from None
+    return f"{int(m.group(1)):02d}.{int(m.group(2)):02d}"
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="runoffwatch", description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("-v", "--verbose", action="store_true", help="show every per-run warning")
-    p.add_argument("--dataset", choices=sorted(DATASETS), default=DEFAULT_DATASET,
-                   help="which simulations to work on (default: %(default)s); paths given explicitly still win")
+    p.add_argument("--dataset", choices=sorted(DATASETS), default=None,
+                   help=f"which simulations to work on (default: {DEFAULT_DATASET}); paths given explicitly still win")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     e = sub.add_parser("extract", help="unpack archives")
@@ -125,19 +172,24 @@ def build_parser() -> argparse.ArgumentParser:
     fr.add_argument("--weather", default="data/raw/france_weather/france_weather.parquet",
                     help="the Agri4Cast table (france_weather_1979_2024.csv, or a parquet copy)")
     fr.add_argument("--limit", type=int, help="only the first N fields (quick test)")
-    fr.add_argument("--spray", default="01.03", help="spray day of every year, day.month (default: 01.03)")
-    fr.add_argument("--dose", type=float, default=None, help="dose in kg/ha (default: 2.4)")
+    fr.add_argument("--spray", type=day_month, default="01.03", help="spray day of every year, day.month (default: 01.03)")
+    fr.add_argument("--dose", type=positive_float, default=None, help="dose in kg/ha (default: 2.4)")
     fr.add_argument("--scenario", default=None, metavar="NAME",
                     help="keep this run apart from the standard one: results and figures go to a sub-folder NAME, "
                          "the field-year table gets _NAME in its file name (for example: --spray 15.10 --scenario autumn)")
 
-    wi = sub.add_parser("whatif", help="compare spray days for a weather table")
+    wi = sub.add_parser("whatif", help="compare spray days for a weather table (same models as the app)")
     wi.add_argument("--weather", help="CSV with date, rain_mm, temp_c[, pan_evap_mm]; omit for a made-up example")
-    wi.add_argument("--first-day", help="first candidate spray day (YYYY-MM-DD); default: day 31 of the table")
-    wi.add_argument("--candidates", type=int, default=7, help="number of consecutive candidate days")
-    wi.add_argument("--horizon", type=int, default=14, help="days after the spray day to add up (the spray day counts too)")
-    wi.add_argument("--models", default=None, help="model folder" + DS)
-    wi.add_argument("--dose", type=float, default=2.4, help="dose in kg/ha (default: 2.4)")
+    wi.add_argument("--first-day", type=iso_date, help="first candidate spray day (YYYY-MM-DD); default: day 31 of the table")
+    wi.add_argument("--candidates", type=positive_int, default=7, help="number of consecutive candidate days (default: 7)")
+    wi.add_argument("--horizon", type=positive_int, default=14,
+                    help="days after the spray day to add up; the spray day counts too, so 14 adds up 15 days (default: 14)")
+    wi.add_argument("--models", default=None,
+                    help="model folder (default: the app's models, models/varied if it exists, else models/; "
+                         "with --dataset: that data set's models)")
+    wi.add_argument("--dose", type=positive_float, default=None,
+                    help="dose in kg/ha; must lie within the doses the models were trained on "
+                         "(default: 2.4 if inside that range, else the highest trained dose)")
 
     aw = sub.add_parser("add-weather", help="put each field's weather file into result folders that came without it")
     aw.add_argument("--runs", default=None,
@@ -191,8 +243,17 @@ RERUN_VARIED_OUT = "data/raw/runs_varied"    # re-run with --variants: varied sp
 
 
 def resolve_paths(a: argparse.Namespace) -> argparse.Namespace:
-    """Fill every path left at None with the chosen data set's default (in place; also returned)."""
+    """Fill every path left at None with the chosen data set's default (in place; also returned).
+
+    `whatif` without --models and without --dataset uses the models of the app (appdata.model_set).
+    """
+    dataset_given = getattr(a, "dataset", None) is not None
+    if not dataset_given:
+        a.dataset = DEFAULT_DATASET
     paths = DATASETS[a.dataset]
+    if a.cmd == "whatif" and a.models is None and not dataset_given:
+        from .appdata import model_set
+        a.models = Path(model_set()["models"]).as_posix()
     for arg, key in DATASET_ARGS.get(a.cmd, {}).items():
         if getattr(a, arg, None) is None:
             setattr(a, arg, paths[key])
@@ -224,7 +285,24 @@ def parse_args(argv=None) -> argparse.Namespace:
 
 
 def main(argv=None) -> int:
+    """Run one command. Wrong input (a missing file, a value the command cannot use) ends with a plain message."""
     a = parse_args(argv)
+    try:
+        return _run(a)
+    except FileNotFoundError as e:
+        raise SystemExit(f"runoffwatch {a.cmd}: not found: {_plain(e)}") from None
+    except ValueError as e:
+        raise SystemExit(f"runoffwatch {a.cmd}: {_plain(e)}") from None
+
+
+def _plain(e: BaseException) -> str:
+    """The message of an error without the error number: '[Errno 2] No such file or directory: 'x'' -> 'x'."""
+    if isinstance(e, OSError) and e.filename is not None:
+        return str(e.filename)
+    return re.sub(r"^\[Errno \d+\]\s*", "", str(e))
+
+
+def _run(a: argparse.Namespace) -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 
     from . import batch
@@ -322,7 +400,7 @@ def main(argv=None) -> int:
     elif a.cmd == "france":
         import json
         from .longrun import run_france
-        day, month = (int(x) for x in a.spray.split("."))
+        day, month = (int(x) for x in a.spray.split("."))      # checked by day_month
         extra = {} if a.dose is None else {"rate_kgha": a.dose}
         m = run_france(a.weather, interim=a.interim, features_path=a.features, model_dir=a.models, out_path=a.out,
                        results=a.results, figures=a.figures, limit=a.limit, app_day=day, app_month=month, **extra)
@@ -332,16 +410,31 @@ def main(argv=None) -> int:
               f"figures: {fig / 'f1_france_by_year.png'}, {fig / 'f2_france_map.png'} | field-years: {a.out}")
     elif a.cmd == "whatif":
         import pandas as pd
+        from .appdata import default_dose, trained_doses
+        from .models import load_models
         from .whatif import compare_spray_days, example_weather, prepare_weather
+        models = load_models(a.models)
+        doses = trained_doses(models["meta"])
+        if a.dose is None:
+            a.dose = default_dose(doses)
+        elif not doses[0] - 1e-9 <= a.dose <= doses[-1] + 1e-9:       # as in the app: only doses the models know
+            known = f"one dose only, {doses[0]:g} kg/ha" if len(doses) == 1 else f"doses from {doses[0]:g} to {doses[-1]:g} kg/ha"
+            raise SystemExit(f"runoffwatch whatif: the dose {a.dose:g} kg/ha is outside what the models in {a.models} "
+                             f"were trained on ({known}).")
         w = prepare_weather(pd.read_csv(a.weather) if a.weather else example_weather())
         first = pd.Timestamp(a.first_day) if a.first_day else w.index[min(30, len(w) - 2)]
         cands = [d for d in pd.date_range(first, periods=a.candidates) if d in w.index]
-        table = compare_spray_days(w, cands, a.horizon, model_dir=a.models, rate_kgha=a.dose)
+        if not cands:
+            raise SystemExit(f"runoffwatch whatif: no candidate spray day lies inside the weather table "
+                             f"({w.index[0].date()} to {w.index[-1].date()}). Choose --first-day inside it.")
+        print(f"models: {a.models}")
+        table = compare_spray_days(w, cands, a.horizon, models=models, rate_kgha=a.dose)
         print(table.to_string(index=False))
         ranked = table[table["rank"].notna()].sort_values("predicted_loss_gha")
         if len(ranked):
             best = ranked.iloc[0]
-            print(f"\nLowest predicted loss: spray on {best.spray_date} ({best.predicted_loss_gha} g/ha on the spray day and the {a.horizon} days after it).")
+            print(f"\nLowest predicted loss: spray on {best.spray_date} ({best.predicted_loss_gha} g/ha on the spray day and "
+                  f"the {a.horizon} days after it, {a.horizon + 1} days in all).")
         for note in table.attrs["notes"]:
             print("NOTE:", note)
         print(f"Dose: {a.dose:g} kg/ha. Valid only for Flufenacet on winter cereals, and for spray dates and doses "

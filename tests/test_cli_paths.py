@@ -284,11 +284,23 @@ def test_train_refuses_a_frozen_model_folder(tmp_path, monkeypatch):
 
 
 def test_check_without_the_new_runs_says_what_to_do(tmp_path, monkeypatch):
+    import json
+    import shutil
+    from runoffwatch.models import MODEL_FILES, fingerprint
+    saved = Path(__file__).resolve().parents[1] / "models" / "varied"
+    if not all((saved / f).is_file() for f in [*MODEL_FILES.values(), "meta.json"]):
+        pytest.skip("no saved varied models in this checkout")
+    folder = tmp_path / "models" / "varied"
+    shutil.copytree(saved, folder)                           # a frozen folder must hold every model file
     monkeypatch.chdir(tmp_path)
-    (tmp_path / "models").mkdir()
-    (tmp_path / "models" / "FROZEN.json").write_text('{"frozen_on": "2026-11-26", "folders": {"models/varied": {}}}')
+    frozen = {"frozen_on": "2026-11-26", "folders": {"models/varied": fingerprint(folder)}}
+    (tmp_path / "models" / "FROZEN.json").write_text(json.dumps(frozen))
     with pytest.raises(SystemExit, match="Run the steps before it first"):
         main(["--dataset", "dosecheck", "check"])
+    (tmp_path / "models" / "FROZEN.json").write_text('{"frozen_on": "2026-11-26", "folders": {"models/varied": {}}}')
+    with pytest.raises(SystemExit, match="was changed after it was frozen"):     # an empty entry proves nothing
+        main(["--dataset", "dosecheck", "check"])
+    shutil.rmtree(folder)
     (tmp_path / "models" / "FROZEN.json").unlink()
     with pytest.raises(SystemExit, match="is not frozen"):
         main(["--dataset", "dosecheck", "check"])
@@ -298,3 +310,68 @@ def test_calendar_defaults_come_from_the_dataset():
     for name in ("corrected", "varied"):
         a = parse_args(["--dataset", name, "calendar"])
         assert (a.features, a.results) == (DATASETS[name]["features"], DATASETS[name]["results"])
+
+
+# --------------------------------------------------------------------------- #
+# Wrong input ends with one plain line, not a traceback
+# --------------------------------------------------------------------------- #
+@pytest.mark.parametrize("argv, words", [
+    (["whatif", "--candidates", "0"], "must be 1 or more"),
+    (["whatif", "--horizon", "0"], "must be 1 or more"),
+    (["whatif", "--candidates", "two"], "not a whole number"),
+    (["whatif", "--first-day", "notadate"], "not a date written YYYY-MM-DD"),
+    (["whatif", "--dose", "0"], "must be a number above 0"),
+    (["whatif", "--dose", "-1"], "must be a number above 0"),
+    (["france", "--spray", "1-3"], "not written day.month"),
+    (["france", "--spray", "31.02"], "not a day of the year"),
+    (["france", "--dose", "0"], "must be a number above 0"),
+])
+def test_wrong_values_are_refused_by_the_parser(argv, words, capsys):
+    with pytest.raises(SystemExit) as e:
+        parse_args(argv)
+    assert e.value.code == 2 and words in capsys.readouterr().err
+
+
+def test_france_spray_day_is_written_with_two_digits():
+    assert parse_args(["france", "--spray", "1.3"]).spray == "01.03"
+    assert parse_args(["france", "--spray", "15.10"]).spray == "15.10"
+
+
+def _message(argv) -> str:
+    with pytest.raises(SystemExit) as e:
+        main(argv)
+    assert isinstance(e.value.code, str), e.value.code          # a message, not a traceback or a number
+    assert "Traceback" not in e.value.code and "Errno" not in e.value.code
+    return e.value.code
+
+
+def test_cli_errors_are_plain_messages(tmp_path):
+    no_temp = tmp_path / "no_temp.csv"
+    no_temp.write_text("date,rain_mm\n2026-01-01,1\n2026-01-02,2\n")
+    assert "no candidate spray day lies inside the weather table" in _message(["whatif", "--first-day", "2030-01-01"])
+    assert "not found" in _message(["whatif", "--weather", str(tmp_path / "nonexistent.csv")])
+    assert "temp_c" in _message(["whatif", "--weather", str(no_temp)])
+    assert "not found" in _message(["whatif", "--models", str(tmp_path / "nonexistent")])
+    assert "not found" in _message(["calendar", "--features", str(tmp_path / "nonexistent.parquet")])
+    assert "not found" in _message(["run", str(tmp_path / "nonexistent")])
+    assert "not found" in _message(["qc", "--runs", str(tmp_path / "nonexistent")])
+
+
+def test_whatif_uses_the_models_of_the_app_unless_told_otherwise():
+    from runoffwatch.appdata import model_set
+    app = Path(model_set()["models"]).as_posix()
+    assert parse_args(["whatif"]).models == app
+    assert parse_args(["whatif", "--models", "M"]).models == "M"
+    for name in ("corrected", "varied", "delivered"):            # an explicit data set still picks its own models
+        assert parse_args(["--dataset", name, "whatif"]).models == DATASETS[name]["models"]
+    assert parse_args(["audit"]).dataset == DEFAULT_DATASET
+    assert "same models as the app" in build_parser().format_help()
+
+
+def test_whatif_refuses_a_dose_the_models_were_not_trained_on():
+    from runoffwatch.appdata import model_set, trained_doses
+    from runoffwatch.models import load_models
+    if not (Path(model_set()["models"]) / "meta.json").is_file():
+        pytest.skip("no saved models in this checkout")
+    doses = trained_doses(load_models(model_set()["models"])["meta"])
+    assert "outside what the models" in _message(["whatif", "--dose", str(doses[-1] * 2)])
