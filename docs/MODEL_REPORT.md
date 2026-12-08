@@ -89,7 +89,7 @@ In short:
   little worse (R² 0.95 -> 0.92).
 - In one year (1990) a simple formula beat the surrogate. The reason was found later: 1990 is a
   warm-up year (block above).
-- **PRZM loses 2 to 8 times more of the dose when spraying is in autumn than in spring.** The
+- **PRZM loses about 5 times more on average (2 to 8 times, depending on the half-month) of the dose when spraying is in autumn than in spring.** The
   reason is the fixed crop calendar of the PRZM scenario, not the chemistry
   ([section 4](#what-przm-says-about-the-spray-date-and-why)).
 - The spray-day advisor now uses these new models (`models/varied`) when they are there.
@@ -362,9 +362,10 @@ the cell and the soils of the sampled fields that lie in it.
 
 ## 4. Results with varied spray dates and doses
 
-Added 25 Nov 2026; recomputed the same evening with the warm-up rule. Commands: `python -m runoffwatch --dataset varied train` and
+Added 25 Nov 2026; recomputed the same evening with the warm-up rule. Commands: `python -m runoffwatch --dataset varied train --models models/varied_mine` and
 `python -m runoffwatch --dataset varied train --cv` (see the README, "Analysing the runs with
-varied spray dates and doses"). Models: `models/varied/`. Result files:
+varied spray dates and doses"). The shipped `models/varied/` is frozen (`models/FROZEN.json`), so
+`train` needs a folder of its own; `train --cv` writes no models and needs no `--models`. Models: `models/varied/`. Result files:
 [`results/varied/cv_summary.json`](results/varied/cv_summary.json),
 [`results/varied/cv_by_year.csv`](results/varied/cv_by_year.csv),
 [`results/varied/model_metrics.json`](results/varied/model_metrics.json),
@@ -560,7 +561,7 @@ runs sprayed on 1 March.) File: [`results/varied/loss_by_spray_date.csv`](result
 
 ![Loss by spray date](figures/varied/m9_loss_by_spray_date.png)
 
-**Autumn spraying loses about 2 to 8 times more of the dose than spring spraying.**
+**Autumn spraying loses about 5 times more of the dose than spring spraying on average (2 to 8 times, depending on the half-month).**
 
 **Why.** We looked at the first 30 days after each spraying (mean per season). The curve number is
 the number PRZM uses for how easily rain becomes runoff: the higher, the more runoff.

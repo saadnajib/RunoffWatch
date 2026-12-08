@@ -2,12 +2,50 @@
 
 Paste this whole file into a new chat with an AI assistant so it knows the
 project. It is written to be read without any other context. State as of
-30 November 2026 (first written 17 November 2026).
+8 December 2026 (first written 17 November 2026; summary in section 15).
 
 **How to use this with an assistant:** it cannot see the code or the data, only
 this text. When you ask for code changes, paste the relevant file from the
 repository as well. Numbers below marked "measured" come from running the code
 on the full data; do not let an assistant change them from memory.
+
+## Contents
+
+- [1. Who and what](#1-who-and-what)
+- [2. Background in plain words](#2-background-in-plain-words)
+- [3. History of the project (why things are the way they are)](#3-history-of-the-project-why-things-are-the-way-they-are)
+- [4. The data](#4-the-data)
+- [5. The data problem (Task 1)](#5-the-data-problem-task-1)
+  - [5.1 Local re-runs: two settings are wrong (23 Nov 2026)](#51-local-re-runs-two-settings-are-wrong-23-nov-2026)
+  - [5.2 Warm-up rule (added 25 Nov 2026, evening)](#52-warm-up-rule-added-25-nov-2026-evening)
+- [6. The models (Tasks 2 and 3)](#6-the-models-tasks-2-and-3)
+  - [6.1 Feature table](#61-feature-table)
+  - [6.2 The surrogate: two stages](#62-the-surrogate-two-stages)
+  - [6.3 The evaluation, and the mistake that shaped it](#63-the-evaluation-and-the-mistake-that-shaped-it)
+  - [6.4 Results (measured on the corrected data with the warm-up rule; nine held-out years 1991–1999 pooled, range over the years in brackets)](#64-results-measured-on-the-corrected-data-with-the-warm-up-rule-nine-held-out-years-19911999-pooled-range-over-the-years-in-brackets)
+  - [6.5 Second surrogate: LSTM](#65-second-surrogate-lstm)
+  - [6.6 The surrogate on 45 years of real weather](#66-the-surrogate-on-45-years-of-real-weather)
+  - [6.7 Varied spray dates and doses: method (23 Nov) and results (25 Nov 2026)](#67-varied-spray-dates-and-doses-method-23-nov-and-results-25-nov-2026)
+  - [6.8 What PRZM says about the spray date, and why (25 Nov 2026)](#68-what-przm-says-about-the-spray-date-and-why-25-nov-2026)
+  - [6.9 The weak test years 1990 and 1998, and a rejected experiment (25 Nov 2026, evening)](#69-the-weak-test-years-1990-and-1998-and-a-rejected-experiment-25-nov-2026-evening)
+  - [6.10 High-loss limit as a share of the dose (26 Nov 2026)](#610-high-loss-limit-as-a-share-of-the-dose-26-nov-2026)
+  - [6.11 Why 1991 is the weakest year of the 1-March-only models (26 Nov 2026)](#611-why-1991-is-the-weakest-year-of-the-1-march-only-models-26-nov-2026)
+  - [6.12 Frozen models and the check on new runs (26 Nov 2026)](#612-frozen-models-and-the-check-on-new-runs-26-nov-2026)
+  - [6.13 The days behind the 1993 and 1998 totals (27 Nov 2026)](#613-the-days-behind-the-1993-and-1998-totals-27-nov-2026)
+  - [6.14 Risk calendar with the limit as a share of the dose (29 Nov 2026)](#614-risk-calendar-with-the-limit-as-a-share-of-the-dose-29-nov-2026)
+- [7. The spray-day advisor (Task 4, prototype)](#7-the-spray-day-advisor-task-4-prototype)
+  - [7.1 The app (rewritten 25 Nov, redesigned 26 Nov, risk calendar and farmer view added 29 Nov 2026)](#71-the-app-rewritten-25-nov-redesigned-26-nov-risk-calendar-and-farmer-view-added-29-nov-2026)
+- [8. New simulation runs](#8-new-simulation-runs)
+  - [8.1 Running PRZM ourselves (works since 23 Nov 2026)](#81-running-przm-ourselves-works-since-23-nov-2026)
+  - [8.2 Runs for the Landau workstation (prepared, NOT submitted)](#82-runs-for-the-landau-workstation-prepared-not-submitted)
+  - [8.3 The 0.6 kg/ha dose check: how to run it](#83-the-06-kgha-dose-check-how-to-run-it)
+- [9. Other things known about the Landau side](#9-other-things-known-about-the-landau-side)
+- [10. The code](#10-the-code)
+- [11. Related work (short; details and sources in `docs/RELATED_WORK.md`)](#11-related-work-short-details-and-sources-in-docsrelated_workmd)
+- [12. Limits to state openly](#12-limits-to-state-openly)
+- [13. Status and next steps](#13-status-and-next-steps)
+- [14. Glossary](#14-glossary)
+- [15. State on 8 Dec 2026 and what to do next](#15-state-on-8-dec-2026-and-what-to-do-next)
 
 > **State on 29 Nov 2026: the risk calendar is a tab in the app, and a new
 > first tab "Should I spray?" gets the weather itself.** No model was
@@ -142,8 +180,8 @@ on the full data; do not let an assistant change them from memory.
 > 0.948. Before the rule (ten years with 1990) the varied loss R² was 0.917
 > (0.78–0.97). The weakest years are now 1993 on the varied data (loss R²
 > 0.907) and 1991 on the 1 March data (0.867). **Spray-date finding
-> (straight from PRZM):** autumn spraying loses about 2 to 8 times more of
-> the dose than spring spraying (6.8). The cause is the
+> (straight from PRZM):** autumn spraying loses about 5 times more on average (2 to 8 times, depending on the half-month)
+> of the dose than spring spraying (6.8). The cause is the
 > crop calendar of the PRZM scenario: until the fixed emergence date (12 Nov)
 > the field counts as stubble or fallow, with a high curve number, so far more rain runs
 > off. The chemistry is the same in every window; so the step in mid-November
@@ -434,39 +472,6 @@ balance`). All 5,609 full runs pass. The old plausibility rule would still flag
 387 runs, but these are not faults (DATA_REPORT.md, section 6). Since
 25 Nov (evening) the balance rule also sets a warm-up end per run (5.2).
 
-### 5.2 Warm-up rule (added 25 Nov 2026, evening)
-
-Why: the first simulated year is a warm-up period with an irregular crop
-(section 4, crop cycles; evidence in 6.9). Its rows are not a fair test and
-disturb training.
-
-How it works in the code (merged on the branch; 567 tests passed then, 576
-on 26 Nov):
-- `przm_io.read_crop_emergences(inp)` reads the emergence dates of the crop
-  cycles from the `.inp` file.
-- `quality.warm_up_end(emergences, first_day)` gives the end of the warm-up:
-  the first emergence inside the simulation.
-- `build_run_quality` (the `audit` command) writes it as column `clean_from`
-  into `run_quality.csv`. This happens only with trust rule `balance`. With
-  `envelope` (the archived delivered-data analysis) the column stays empty.
-- `quality_summary.json` has `runs_with_warm_up` and `warm_up_until`. For all
-  5,609 corrected runs and all 11,209 varied runs the warm-up lasts until
-  1990-11-12.
-- `features.run_feature_rows(..., clean_from)`: rain days before
-  `clean_from` are dropped from the feature table. Pesticide results of
-  sprayings made before `clean_from` are not trusted (`pest_clean` False)
-  for their whole season.
-- `longrun.run_france`: the comparison with PRZM leaves out field-years that
-  start before `clean_from`.
-- Effect on the year-by-year test: application year 1990 has too few trusted
-  rows left and drops out. The test now has nine held-out years
-  (1991–1999).
-- **Not adapted:** `lstm.py` still uses the warm-up period.
-
-To use it on a data set: run `audit` again (it writes `clean_from`), then
-`features`, `train`, `train --cv` and `france` (section 10). Older
-`run_quality.csv` files without the column mean "no warm-up anywhere".
-
 ### 5.1 Local re-runs: two settings are wrong (23 Nov 2026)
 
 `WINPRZM.exe` from this year's project cloud folder runs on an ordinary
@@ -564,6 +569,39 @@ the dose and adjustable (section 13). Done on 26 Nov: the app and the alarm
 scores now use a share of the dose (6.10). Runoff and loss-amount scores do not
 depend on the limit; classifier and alarm scores do. Low-dose compounds (a
 few g/ha) are outside the dose range of our runs (0.24–2.4 kg/ha).
+
+### 5.2 Warm-up rule (added 25 Nov 2026, evening)
+
+Why: the first simulated year is a warm-up period with an irregular crop
+(section 4, crop cycles; evidence in 6.9). Its rows are not a fair test and
+disturb training.
+
+How it works in the code (merged on the branch; 567 tests passed then, 576
+on 26 Nov):
+- `przm_io.read_crop_emergences(inp)` reads the emergence dates of the crop
+  cycles from the `.inp` file.
+- `quality.warm_up_end(emergences, first_day)` gives the end of the warm-up:
+  the first emergence inside the simulation.
+- `build_run_quality` (the `audit` command) writes it as column `clean_from`
+  into `run_quality.csv`. This happens only with trust rule `balance`. With
+  `envelope` (the archived delivered-data analysis) the column stays empty.
+- `quality_summary.json` has `runs_with_warm_up` and `warm_up_until`. For all
+  5,609 corrected runs and all 11,209 varied runs the warm-up lasts until
+  1990-11-12.
+- `features.run_feature_rows(..., clean_from)`: rain days before
+  `clean_from` are dropped from the feature table. Pesticide results of
+  sprayings made before `clean_from` are not trusted (`pest_clean` False)
+  for their whole season.
+- `longrun.run_france`: the comparison with PRZM leaves out field-years that
+  start before `clean_from`.
+- Effect on the year-by-year test: application year 1990 has too few trusted
+  rows left and drops out. The test now has nine held-out years
+  (1991–1999).
+- **Not adapted:** `lstm.py` still uses the warm-up period.
+
+To use it on a data set: run `audit` again (it writes `clean_from`), then
+`features`, `train`, `train --cv` and `france` (section 10). Older
+`run_quality.csv` files without the column mean "no warm-up anywhere".
 
 ---
 
@@ -887,8 +925,9 @@ left out.
 | Nov 1–15 | 0.409 | 1.07 | 0.39 |
 | Nov 16–end | 0.191 | 0.41 | 0.19 |
 
-Autumn spraying loses about 2 to 8 times more of the dose than spring
-spraying (0.19–0.66 % against 0.08–0.10 %; before the rule "2 to 7 times").
+Autumn spraying loses about 5 times more on average (2 to 8 times, depending on the half-month)
+of the dose than spring spraying (0.19–0.66 % against 0.08–0.10 % by half-month;
+before the rule "2 to 7 times").
 
 **Why** (first 30 days after spraying, mean per season;
 [`loss_after_spraying.csv`](results/varied/loss_after_spraying.csv)):
@@ -1425,7 +1464,9 @@ computed before.
   - One status per spray day, shown as a strip of boxes with the word in
     every box: **OK** (no day in the days after spraying reaches the
     high-loss limit), **Caution** (the worst day reaches half the limit),
-    **Avoid** (at least one day reaches the limit), **No forecast** (the
+    **Avoid** (at least one day reaches the limit, or it rains 5 mm or more
+    on the spray day itself, whatever the predicted loss; `RAIN_DAY_MM` in
+    `runoffwatch/appdata.py`), **No forecast** (the
     forecast ends before the days after this spray day do), **Outside
     season** (the models do not know spraying at this time of year). The
     limit is the same share-of-dose setting as in the other tabs (start
@@ -1501,13 +1542,14 @@ computed before.
   total loss found.) 2. Does it warn on the right days? (a limit picker;
   alarms that are right, high-loss days found, number of high-loss days in
   the test; at 0.1 %: 92 %, 92 %, 15,798.) 3. How fast is it? (0.06 s
-  against about 3.4 s for PRZM, about 58 times faster.) Fold-outs: "Year by
+  against about 3.4 s for PRZM; the app shows "about 58 times", the
+  documents round this to about 60 times faster.) Fold-outs: "Year by
   year", "By dose and by spray season", "How the test works". The limit
   picker here and the ones in "Should I spray?", "Pick a spray day" and
   "Risk calendar" are the same setting: changing it in one tab changes it
   in all four.
 - **Spring or autumn?** PRZM's own results. Cards: sprayed in spring 0.08 %
-  of the dose lost, sprayed in autumn 0.44 %, so autumn about 5 times more
+  of the dose lost, sprayed in autumn 0.44 %, so autumn about 5 times more on average (2 to 8 times, depending on the half-month)
   (means over half-months, weighted by the number of simulated seasons). A
   bar chart by half-month, and one sentence why (the crop emerges on 12 Nov
   in the simulator, 6.8). Fold-out "The evidence: the first 30 days after
@@ -1866,8 +1908,10 @@ python -m runoffwatch --dataset varied france
 in the next block are what was run on 25 Nov. Today `train` stops with "The
 models in ... are frozen". To train again, add `--models <another folder>`.
 
-**Memory (learned on 25 Nov):** the varied feature table has 24.6 million
-rows. Training needs about 12 GB and must start in a fresh process: running
+**Memory (learned on 25 Nov):** the varied feature table had 24.6 million
+rows before the warm-up rule; with the rule the final models are trained on
+22.6 million rain days (`final_models.rain_day_rows` in
+`docs/results/varied/model_metrics.json`: 22,580,508). Training needs about 12 GB and must start in a fresh process: running
 the feature build and the training in one process ran out of memory on a
 15 GB machine. Run `features`, `train`, `train --cv` and `france` as separate
 commands (22 min, 70 min and 22 min for the last three). The run tables are
@@ -2303,3 +2347,44 @@ Still open from before:
 | Frozen models | Saved models whose files may no longer change; their fingerprints are in `models/FROZEN.json`. `train` refuses to overwrite them, so a later test on new runs is honest (6.12) |
 | rerun | Our command that runs PRZM again on all folders with inputs, with the two corrected settings (`python -m runoffwatch rerun`) |
 | Plausibility check / envelope rule | Our rule that removes run-years with impossible pesticide losses (section 5) |
+
+---
+
+## 15. State on 8 Dec 2026 and what to do next
+
+This section is a short summary for a new person. The details are in the
+sections it points to.
+
+**What is finished (the four tasks):**
+
+| Task | Result in one line |
+|---|---|
+| Task 1. Find broken simulations | In the delivered data 1,177 of 3,958 readable runs were clearly broken, and two input settings (Henry constant, reference soil moisture) were wrong in all runs. All fields were re-run with corrected settings; 5,609 runs have a full, trusted ten-year result (5.1; `docs/results/delivered/quality_summary.json`, `docs/results/quality_summary.json`). |
+| Task 2. High-loss days and what drives them | With the limit at 0.1 % of the dose, 91.6 % of the alarms are real and 91.9 % of the high-loss days are found. The inputs the copy leans on most are the rain since spraying, the runoff the curve-number formula expects for the day, and the dose (SHAP). Sprayed in autumn, PRZM loses about 5 times more on average (2 to 8 times, depending on the half-month) (6.8, 6.10; `docs/results/varied/cv_summary.json`, `loss_by_spray_date.csv`). |
+| Task 3. The fast copy (surrogate) | In the year-by-year test on varied spray dates and doses: runoff R² 0.986, pesticide loss R² 0.965, total loss 0.985 times PRZM's (0.950–1.082 over the years). About 0.06 s per ten-year run against about 3.4 s for PRZM. The check at 0.6 kg/ha, a dose it never saw, gave loss R² 0.980 (6.7, 6.12; `docs/results/varied/dose_check/new_runs_check.json`). |
+| Task 4. The spray-day advisor | A seven-tab app. The first tab, "Should I spray?", gets the weather itself and gives one answer; it worked with the live forecast on the project PC on 30 Nov 2026 (7.1). |
+
+**What is frozen, and why:** the saved models in `models/`, `models/varied/`
+and `models/delivered/` were frozen on 26 Nov 2026. `models/FROZEN.json`
+holds a fingerprint of every file, and `train` refuses to overwrite them.
+A test on new runs is only honest if the models could not be changed after
+seeing those runs (6.12). To train anyway, use a new folder with
+`--models`.
+
+**What is open, and who it waits on:**
+- The model owner in Landau: confirm the two PRZM settings we changed, the
+  Henry constant and the reference soil moisture (5.1).
+- The environmental-science side: is the 5 mm rain rule of "Should I
+  spray?" sensible (7.1); what is the realistic dose of Flufenacet; which
+  share of the dose counts as serious, per compound group (6.10).
+- An independent test on new fields that played no part in training
+  (limit 15 in section 12). It needs new PRZM runs.
+- The course: new data arrived on 7 Dec 2026 (a sample table and a
+  chemistry-group data set); not yet examined or used.
+
+**The first three steps for a new person:**
+1. Follow README Part A: install, run the tests, start the app and click
+   through the seven tabs.
+2. Read the top of the README, then sections 2, 6.4 and 7.1 of this file.
+3. Read the open list above and section 13, and ask who is answering each
+   question before starting new work. Do not overwrite the frozen models.
