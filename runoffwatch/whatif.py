@@ -104,6 +104,49 @@ def check_inputs(weather: pd.DataFrame, soil: dict, spray_date: pd.Timestamp, me
     return notes
 
 
+# Weather inputs of the models that a reader can picture: (plain words with {v} = value and {d} = day, unit,
+# also check the low end?). Rain amounts are only checked at the top: the models never see a dry day.
+WEATHER_CHECKS = {
+    "rain_mm": ("rain of {v} on {d}", "mm", False),
+    "rain_7d_mm": ("{v} of rain in the 7 days before {d}", "mm", False),
+    "rain_30d_mm": ("{v} of rain in the 30 days before {d}", "mm", False),
+    "temp_c": ("a mean temperature of {v} on {d}", "°C", True),
+    "frozen_precip_30d_mm": ("{v} of rain or snow on frosty days in the 30 days before {d}", "mm", False),
+}
+
+
+def weather_range_notes(weather: pd.DataFrame, days, meta: dict) -> list[str]:
+    """Notes about weather on `days` that lies outside what the models saw in training (`feature_ranges` in meta).
+
+    Only rain days count (rain of MIN_RAIN_MM or more): the models are not asked about the others.
+    One note per input and direction, for the most extreme day, e.g.
+    'Rain of 150 mm on 12 Mar is outside what the models were trained on (up to 48 mm). Treat the answer as a guess.'
+    The training range is the 0.1 to 99.9 percentile of each input (`feature_ranges`).
+    """
+    ranges = (meta.get("trained_on") or {}).get("feature_ranges") or {}
+    w = prepare_weather(weather)
+    days = pd.DatetimeIndex(pd.to_datetime(list(days))).intersection(w.index)
+    if days.empty:
+        return []
+    f = weather_features(w, [], None).loc[days]
+    f = f[f["rain_mm"] >= MIN_RAIN_MM]
+    notes = []
+    for col, (words, unit, low_too) in WEATHER_CHECKS.items():
+        v = f[col].dropna() if col in f.columns else pd.Series(dtype=float)
+        if col not in ranges or v.empty:
+            continue
+        lo, hi = (float(x) for x in ranges[col])
+        outside = [d for d in (v.idxmax() if v.max() > hi else None, v.idxmin() if low_too and v.min() < lo else None)
+                   if d is not None]
+        fmt = (lambda x: f"{x:.0f} {unit}") if unit == "mm" else (lambda x: f"{x:.1f} {unit}")
+        trained = f"{lo:.1f} to {fmt(hi)}" if low_too else f"up to {fmt(hi)}"
+        for day in outside:
+            text = words.format(v=fmt(v[day]), d=f"{day.day} {day:%b}")
+            notes.append(f"{text[:1].upper()}{text[1:]} is outside what the models were trained on ({trained}). "
+                         "Treat the answer as a guess.")
+    return notes
+
+
 def predict_days(weather: pd.DataFrame, spray_date, soil: dict | None = None, models: dict | None = None,
                  model_dir: str | Path = "models", rate_kgha: float = DEFAULT_RATE_KGHA,
                  high_loss_pct_of_dose: float = DEFAULT_SHARE_OF_DOSE_PCT) -> pd.DataFrame:
@@ -159,22 +202,25 @@ def compare_spray_days(weather: pd.DataFrame, candidates, horizon_days: int = 14
                        models: dict | None = None, model_dir: str | Path = "models",
                        rate_kgha: float = DEFAULT_RATE_KGHA,
                        high_loss_pct_of_dose: float = DEFAULT_SHARE_OF_DOSE_PCT) -> pd.DataFrame:
-    """For each candidate spray date: predicted pesticide loss in the following `horizon_days`.
+    """For each candidate spray date: predicted pesticide loss on the spray day and the `horizon_days` after it.
 
-    Lower is better. `high_loss_days` counts the days that lose at least `high_loss_pct_of_dose`
+    The window is the spray day plus `horizon_days` days (horizon_days + 1 days in all; `days_covered`
+    counts them). Lower is better. `high_loss_days` counts the days that lose at least `high_loss_pct_of_dose`
     percent of the dose. Only candidates whose whole window lies inside the weather table are
     ranked; a shorter window would look better only because it adds up fewer days.
-    `.attrs["notes"]` lists every warning about inputs outside what the models have seen.
+    `.attrs["notes"]` lists every warning about inputs outside what the models have seen, including weather
+    in the windows that is outside the training range (`weather_range_notes`).
     """
     models = models or load_models(model_dir)
     w = prepare_weather(weather)
-    rows, notes = [], []
+    rows, notes, window_days = [], [], set()
     for c in pd.to_datetime(list(candidates)):
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             days = predict_days(w, c, soil, models, rate_kgha=rate_kgha, high_loss_pct_of_dose=high_loss_pct_of_dose)
         notes += [n for n in days.attrs["notes"] if n not in notes]
-        days = days.iloc[:horizon_days]
+        days = days.iloc[:horizon_days + 1]           # the spray day and the horizon_days days after it
+        window_days.update(days.index)
         worst = days["loss_gha"].idxmax()
         rows.append({
             "spray_date": c.date(),
@@ -187,7 +233,8 @@ def compare_spray_days(weather: pd.DataFrame, candidates, horizon_days: int = 14
             "worst_day_loss_gha": round(float(days["loss_gha"].max()), 3),
         })
     out = pd.DataFrame(rows)
-    full = out["days_covered"] == horizon_days
+    notes += [n for n in weather_range_notes(w, sorted(window_days), models["meta"]) if n not in notes]
+    full = out["days_covered"] == horizon_days + 1
     out["rank"] = out.loc[full, "predicted_loss_gha"].rank(method="min").astype("Int64").reindex(out.index)
     if not full.all():
         notes.append(f"{int((~full).sum())} candidate day(s) have fewer than {horizon_days} days of weather after "

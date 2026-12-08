@@ -44,7 +44,7 @@ TAB_FARMER, TAB_ADVISOR, TAB_RISK, TAB_QUALITY, TAB_SEASON, TAB_FRANCE, TAB_ABOU
 LIMIT_KEYS = ("limit_advisor", "limit_risk", "limit_quality", "limit_farmer")
 # The farmer view asks in plain words; these are the model inputs behind the answers.
 FARMER_SOILS = ["soaks in fast", "soaks in", "soaks in slowly", "stands or runs off"]     # lowest to highest curve number
-FARMER_SLOPES = {"flat": 1.0, "gently sloping": 3.0, "clearly sloping": 8.0}             # slope in percent
+# The slope is not asked: the models hardly respond to it (the field keeps the typical slope of DEFAULT_SOIL).
 FARMER_PLACE = "Orléans"          # where the page starts: a cereal region inside the area of the training runs
 FARMER_DAYS = 9                   # spray days compared, starting with the start day
 # Every weather table that was fetched is kept here, to have something to show when the service is down.
@@ -186,19 +186,22 @@ def status_strip(days: pd.DataFrame):
     return (boxes + words).properties(height=140)
 
 
-def rain_chart(weather: pd.DataFrame, start, today, last, days_before: int = 14):
+def rain_chart(weather: pd.DataFrame, start, today, last, first=None, days_before: int = 14):
     """Rain from two weeks before the first day checked to the last day that counts for the answer.
 
     Past days are not rain-gauge measurements: they are what the weather service's model holds for
-    those days. The chart says "Past days", not "Measured"."""
+    those days. The chart says "Past days", not "Measured". `first`: the real date when the table is an old,
+    kept one; its forecast days before that date are labelled "Old forecast"."""
     c = colors()
+    today = pd.Timestamp(today)
+    first = today if first is None else pd.Timestamp(first)
     w = weather.loc[pd.Timestamp(start) - pd.Timedelta(days=days_before):pd.Timestamp(last)]
     w = w.rename_axis("date").reset_index()
-    w["kind"] = ["Forecast" if d >= today else "Past days" for d in w["date"]]
+    w["kind"] = ["Past days" if d < today else "Old forecast" if d < first else "Forecast" for d in w["date"]]
     w["day"] = [f"{d.day} {d:%b}" for d in w["date"]]            # one band per day: each bar stands over its own date
     order = list(w["day"])
-    kinds = [k for k in ("Past days", "Forecast") if k in set(w["kind"])]
-    shade = {"Past days": c["muted"], "Forecast": c["cat"][0]}
+    kinds = [k for k in ("Past days", "Old forecast", "Forecast") if k in set(w["kind"])]
+    shade = {"Past days": c["muted"], "Old forecast": c["cat"][3], "Forecast": c["cat"][0]}
     bars = alt.Chart(w, height=190).mark_bar(cornerRadiusEnd=3).encode(
         x=alt.X("day:O", sort=order, title=None, scale=alt.Scale(paddingInner=0.3),
                 axis=alt.Axis(labelAngle=0, labelOverlap="greedy")),
@@ -222,14 +225,12 @@ def tab_farmer(models, error):
         st.error(error)
         return
     meta = models["meta"]
-    a, b, c, d = st.columns([3, 3, 3, 2], gap="medium")
+    a, b, d = st.columns([3, 3, 2], gap="medium")
     with a:
         text = st.text_input("Where is the field?", value=FARMER_PLACE, key="farmer_place",
                              help="A town, or latitude and longitude, for example 47.90, 1.90")
     with b:
         soil_word = st.selectbox("After rain, water on the field", FARMER_SOILS, index=2, key="farmer_soil")
-    with c:
-        slope_word = st.selectbox("The field is", list(FARMER_SLOPES), key="farmer_slope")
     with d:
         dose = dose_box(meta, key="dose_farmer", compact=True)
 
@@ -245,45 +246,59 @@ def tab_farmer(models, error):
         return
     place = places[0]
     if len(places) > 1:                  # several towns of that name: the choice sits under the name, not in a row of its own
-        labels = [p["label"] for p in places]
-        with a:
-            place = places[labels.index(st.selectbox("Which place?", labels, key="farmer_which"))]
+        labels = wx.distinct_labels(places)          # two towns can have the same name and region
+        with a:                                       # chosen by position, so equal labels cannot mix them up
+            i = st.selectbox("Which place?", range(len(places)), format_func=lambda i: labels[i],
+                             key=f"farmer_which_{text.strip()}")
+        place = {**places[i], "label": labels[i]}
+    for note in ad.place_notes(place):  # outside France; latitude and longitude swapped?
+        st.warning(note)
     try:
         weather, info, fetched, problem = _weather(round(place["latitude"], 2), round(place["longitude"], 2))
     except wx.WeatherError as e:
         st.error(f"{e}{use_own}")
         return
-    today, last = pd.Timestamp(info["today"]), weather.index[-1]
-    fresh = today.date() >= (pd.Timestamp.now() - pd.Timedelta(days=1)).date()      # a kept table can be days old
+    today, last = pd.Timestamp(info["today"]), weather.index[-1]          # today: the first forecast day of the table
+    now = ad.real_today(info.get("timezone"))
+    age = (now - today).days                                               # a kept table can be days old
+    if problem and age > ad.MAX_KEPT_AGE_DAYS:
+        st.error(f"**The forecast is too old.** {problem} The last weather kept for this place was fetched on "
+                 f"{fetched:%d %b %Y}; its forecast started on {ad.fmt_day(today)}, {age} days ago. No spray answer "
+                 f"is given from such an old forecast. Try again later.{use_own}")
+        return
+    # With a kept table, the days of its forecast before the real date are past: they are never offered for spraying.
+    first = now if problem and age > 0 else today
+    fresh = first.date() >= (now - pd.Timedelta(days=1)).date()
 
     result = st.container()              # the answer comes first on the page; the settings it depends on sit below it
     with st.expander("Settings"):
         e1, e2, e3 = st.columns(3, gap="large")
         with e1:
             earliest = (weather.index[0] + pd.Timedelta(days=30)).date()
-            start = pd.Timestamp(st.date_input("First day to check", value=today.date(), min_value=earliest,
-                                               max_value=today.date(), key="farmer_start",
+            start = pd.Timestamp(st.date_input("First day to check", value=first.date(), min_value=earliest,
+                                               max_value=first.date(), key="farmer_start",
                                                help="Today, or an earlier day to see what would have happened."))
         with e2:
-            horizon = st.slider("Days to add up after spraying", 3, 7, 7, key="farmer_horizon")
+            horizon = st.slider("Days after the spray day to add up", 3, 7, 7, key="farmer_horizon",
+                                help="The loss is added up over the spray day and this many days after it.")
         with e3:
             limit = limit_picker(LIMIT_KEYS[3], "A high-loss day loses at least this share of the dose")
     limit_gha = ad.limit_gha(limit, dose)
 
     numbers = sorted(CN_SETS)
-    soil = soil_settings(slope_pct=FARMER_SLOPES[slope_word],
-                         cn_2=float(numbers[min(FARMER_SOILS.index(soil_word), len(numbers) - 1)]))
-    candidates = [day for day in pd.date_range(start, periods=FARMER_DAYS) if day in weather.index]
+    soil = soil_settings(cn_2=float(numbers[min(FARMER_SOILS.index(soil_word), len(numbers) - 1)]))
+    candidates = [day for day in pd.date_range(start, periods=FARMER_DAYS)
+                  if day in weather.index and not today <= day < first]        # not the past days of an old forecast
     season = ad.in_spray_season(candidates, meta)
     if not any(season):
         result.error("**No answer for this time of year.** The models only know spraying in certain weeks:\n"
                      + ad.spray_limits(meta).split("\n")[0].lstrip("- ")
-                     + "\n\nTo try the tool, open \"Settings\" and choose an earlier first day.")
+                     + "\n\n" + ad.season_hint(start, earliest, first, meta, FARMER_DAYS))
         return
     table = compare_spray_days(weather, candidates, horizon, soil, models, rate_kgha=dose, high_loss_pct_of_dose=limit)
     rain_on_day = [float(weather.loc[pd.Timestamp(x), "rain_mm"]) for x in table["spray_date"]]
     statuses = ad.day_statuses(table, limit_gha, season, rain_on_day)
-    answer = ad.farmer_answer(table, statuses, horizon, today=today if start == today and fresh else None,
+    answer = ad.farmer_answer(table, statuses, horizon, today=first if start == first and fresh else None,
                               rain_on_day=rain_on_day)
     days = pd.DataFrame({
         "day": [f"{pd.Timestamp(x):%a} {pd.Timestamp(x).day} {pd.Timestamp(x):%b}" for x in table["spray_date"]],
@@ -295,31 +310,38 @@ def tab_farmer(models, error):
     with result:
         if problem:
             st.warning(f"{problem} Shown instead: the weather kept from the last successful request, "
-                       f"{fetched:%d %b %Y %H:%M} UTC. Its forecast starts on {ad.fmt_day(today)} and may be out of date.")
+                       f"{fetched:%d %b %Y %H:%M} UTC. Its forecast starts on {ad.fmt_day(today)} and may be out of date."
+                       + (f" Its days before {ad.fmt_day(first)} are past, so the days checked start on "
+                          f"{ad.fmt_day(first)}." if first > today else ""))
         dry = info.get("days_without_rain") or []
         if dry:
             st.warning(f"The weather service has no rain value for {len(dry)} of the past days "
                        f"({ad.fmt_day(dry[0])} to {ad.fmt_day(dry[-1])}). They count as dry here, so the soil may be "
                        "wetter than the app assumes.")
-        if start < today:
+        if start < first:
             st.info(f"Looking back from {ad.fmt_day(start)}: up to {ad.fmt_day(today - pd.Timedelta(days=1))} the "
                     "app uses the weather service's record of past days, not a forecast. So this shows what would "
-                    "have happened.")
+                    "have happened."
+                    + (f" The days from {ad.fmt_day(today)} to {ad.fmt_day(first - pd.Timedelta(days=1))} come from "
+                       "an old forecast and are not checked as spray days." if first > today else ""))
         {"ok": st.success, "wait": st.warning, "caution": st.warning, "avoid": st.error,
          "none": st.error}[answer["kind"]](answer["text"])
         st.markdown("##### Day by day: if I spray on this day")
         show(status_strip(days))
-        st.caption(f"OK: no day in the {horizon} days after spraying loses {ad.limit_text(limit, dose)} or more. "
+        st.caption(f"OK: no day from the spray day to {horizon} days after it loses {ad.limit_text(limit, dose)} or more. "
                    "Caution: one day reaches half of that. Avoid: at least one day reaches it, or it rains "
                    f"{ad.RAIN_DAY_MM:g} mm or more on the spray day itself. "
                    "No forecast: the forecast ends before those days do.")
         st.markdown("##### Rain at the field")
-        last_counted = pd.Timestamp(table["spray_date"].iloc[-1]) + pd.Timedelta(days=horizon - 1)
-        show(rain_chart(weather, start, today, last_counted))
+        last_counted = pd.Timestamp(table["spray_date"].iloc[-1]) + pd.Timedelta(days=horizon)
+        show(rain_chart(weather, start, today, last_counted, first))
+        old_shown = first > today and last_counted >= today
         st.caption("The dashed line is the first day checked. Grey: past days, as the weather service's model has "
                    "them (not rain-gauge measurements)."
+                   + (f" Yellow: old forecast, days that the kept forecast of {fetched:%d %b} predicted and that are "
+                      "now past." if old_shown else "")
                    + (" Blue: forecast. A rain forecast beyond about five days is weak, so look again every day."
-                      if last_counted >= today else ""))
+                      if last_counted >= first else ""))
         for note in table.attrs["notes"]:
             st.warning(note)
 
@@ -341,10 +363,16 @@ def tab_farmer(models, error):
     st.caption(f"Place: {place['label']} (weather cell {cell}). Weather from {ad.fmt_day(weather.index[0])} to "
                f"{ad.fmt_day(last)}, fetched {fetched:%d %b %Y %H:%M} UTC. {wx.SOURCE}. The place name and the "
                "coordinates, rounded to about 1 km, are sent to that service.")
-    basis = ("with the forecast as it stands" if last_counted >= today
-             else "with the weather as the weather service has it for those days")
+    if last_counted < today:
+        basis = "with the weather as the weather service has it for those days"
+    elif problem:
+        basis = f"with an old forecast kept from {fetched:%d %b %Y}"
+    else:
+        basis = "with the forecast as it stands"
     st.info(f"This is what the simulator PRZM would expect for Flufenacet on winter cereals, {basis}. "
-            "It was not checked against field measurements and is not advice for a real spraying decision.")
+            "It was not checked against field measurements and is not advice for a real spraying decision. "
+            "The slope of the field is not asked: the models do not respond to slope. In PRZM the amount of runoff "
+            "water comes from the curve number and does not depend on slope; slope only changes soil erosion.")
 
 
 # --------------------------------------------------------------------------- #
@@ -433,8 +461,8 @@ def step_spraying(weather, example: bool, meta: dict):
                    f"{ad.fmt_gha(ad.limit_gha(limit, dose))} lost in one day.")
         with st.expander("More options"):
             n = st.slider("Number of candidate days", 1, 14, 10)
-            horizon = st.slider("Days to add up after spraying", 3, 30, 14,
-                                help="The loss is summed over this many days, starting on the spray day.")
+            horizon = st.slider("Days after the spray day to add up", 3, 30, 14,
+                                help="The loss is added up over the spray day and this many days after it.")
     candidates = [d for d in pd.date_range(start, periods=n) if d in weather.index[:-1]]
     return {"dose": dose, "candidates": candidates, "horizon": horizon, "limit": limit}
 
@@ -476,7 +504,7 @@ def day_by_day(weather, table, soil, models, plan, best_date):
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         days = predict_days(weather, pd.Timestamp(pick), soil, models, rate_kgha=dose,
-                            high_loss_pct_of_dose=limit).iloc[:horizon]
+                            high_loss_pct_of_dose=limit).iloc[:horizon + 1]     # the spray day and the days after it
     days = days.rename_axis("date").reset_index()
     days["day"] = days["date"].map(lambda d: f"{d.day} {d:%b}")
     c = colors()

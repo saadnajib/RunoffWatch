@@ -126,7 +126,7 @@ def test_headline_and_template():
     ranked = pd.DataFrame({"spray_date": pd.to_datetime(["2026-03-03", "2026-03-04"]).date,
                            "predicted_loss_gha": [0.5, 3.25]})
     text = ad.headline(ranked, 14)
-    assert text.startswith("Lowest predicted loss: spraying on **Tue 3 Mar 2026**: **0.50 g/ha** in the following 14 days.")
+    assert text.startswith("Lowest predicted loss: spraying on **Tue 3 Mar 2026**: **0.50 g/ha** on the spray day and the 14 days after it.")
     assert "Highest: spraying on **Wed 4 Mar 2026**: **3.25 g/ha**" in text
     tied = pd.concat([ranked.iloc[:1].assign(spray_date=pd.Timestamp("2026-03-02").date()), ranked])
     assert "(and 1 other day with the same loss)" in ad.headline(tied, 14)
@@ -196,7 +196,8 @@ def test_day_statuses_and_farmer_answer():
     a = ad.farmer_answer(t, st, 7, today="2026-03-07")
     assert a["kind"] == "wait"                                       # the first day checked is not a good one
     assert "Wait: the first good day is tomorrow (Sun 8 Mar 2026)." in a["text"]       # the earliest OK day comes first ...
-    assert "If you spray tomorrow (Sun 8 Mar 2026), the expected loss in the 7 days after it is 0.80 g/ha" in a["text"]
+    assert "If you spray tomorrow (Sun 8 Mar 2026), the expected loss on the spray day and the 7 days after it is 0.80 g/ha" \
+        in a["text"]
     assert "lowest loss is expected if you spray on Mon 9 Mar 2026" in a["text"]      # ... the best one second
     plain = ad.farmer_answer(t, st, 7)["text"]                       # looking back: plain dates only
     assert "today" not in plain and "tomorrow" not in plain and "first good day is Sun 8 Mar 2026" in plain
@@ -208,6 +209,7 @@ def test_day_statuses_and_farmer_answer():
     for g in (0.0, 0.0004):
         zero = ad.farmer_answer(spray_table([(8, g, 0, g, True)]).assign(loss_pct_of_dose=0.0), ["OK"], 7)["text"]
         assert "the expected loss is practically none (less than 0.001 g/ha), and no day reaches" in zero
+        assert "On the spray day and the 7 days after it the expected loss" in zero
         assert "0%" not in zero and "0.00 g/ha" not in zero
     small = ad.farmer_answer(spray_table([(8, 0.006, 0, 0.004, True)]).assign(loss_pct_of_dose=0.0), ["OK"], 7)["text"]
     assert "0.006 g/ha (less than 0.001% of the dose)" in small
@@ -215,7 +217,8 @@ def test_day_statuses_and_farmer_answer():
     assert c["kind"] == "caution" and "No clearly safe day among the 2 days checked" in c["text"]
     assert "least risky is to spray on Sat 7 Mar 2026" in c["text"]
     v = ad.farmer_answer(t.iloc[:1], st[:1], 5)
-    assert v["kind"] == "avoid" and "Wait if you can." in v["text"] and "within 5 days" in v["text"]
+    assert v["kind"] == "avoid" and "Wait if you can." in v["text"]
+    assert "a high-loss day comes on the spray day and the 5 days after it" in v["text"]
     assert ad.farmer_answer(t.iloc[4:], st[4:], 7)["kind"] == "none"
 
 
@@ -240,6 +243,62 @@ def test_a_day_with_rain_on_it_is_never_offered_for_spraying():
     w = ad.farmer_answer(t, st, 7, rain_on_day=[8.0, 9.0, 23.0])
     assert w["kind"] == "avoid" and w["text"].startswith("**Wait.**") and "No day can be named as the least bad." in w["text"]
     assert ad.rainy_spray_days([4.9, 5.0, None]) == [False, True, False] and ad.rainy_spray_days(None, t) == [False] * 3
+
+
+def test_wait_says_why_the_earlier_days_are_not_good():
+    """A "Wait" names the reasons of the earlier days: rain on the spray day, outside the season, near the limit."""
+    limit = 2.4
+    t = spray_table([(6, 0.1, 0, 0.1, True), (7, 0.1, 0, 0.1, True), (8, 1.5, 0, 1.3, True), (9, 0.2, 0, 0.1, True)])
+    rain = [8.0, 0.0, 0.0, 0.0]
+    st = ad.day_statuses(t, limit, in_season=[True, False, True, True], rain_on_day=rain)
+    assert st == ["Avoid", "Outside season", "Caution", "OK"]
+    a = ad.farmer_answer(t, st, 7, today="2026-03-06", rain_on_day=rain)
+    assert a["kind"] == "wait" and "near or above the high-loss limit. If" not in a["text"]     # not the old fixed reason
+    assert ("Not earlier: it rains 5 mm or more on the spray day (today); outside the spray season the models know "
+            "(tomorrow); a day near or above the high-loss limit follows (Sun 8 Mar)." in a["text"])
+    # only rain on the first day: only that is said
+    one = spray_table([(10, 0.0, 0, 0.0, True), (11, 0.0, 0, 0.0, True)])
+    st = ad.day_statuses(one, limit, rain_on_day=[6.0, 0.0])
+    text = ad.farmer_answer(one, st, 7, today="2026-03-10", rain_on_day=[6.0, 0.0])["text"]
+    assert "**Wait: the first good day is tomorrow (Wed 11 Mar 2026).** Not earlier: it rains 5 mm or more on the " \
+           "spray day (today). If you spray" in text and "limit follows" not in text and "season" not in text
+    # the season starts after a few days: a run of days is named by its ends
+    run = spray_table([(d, 0.0, 0, 0.0, True) for d in range(1, 8)])
+    st = ad.day_statuses(run, limit, in_season=[False] * 5 + [True] * 2)
+    text = ad.farmer_answer(run, st, 7)["text"]
+    assert "Not earlier: outside the spray season the models know (Sun 1 Mar to Thu 5 Mar)." in text
+
+
+def test_season_hint_only_offers_days_that_can_be_reached():
+    meta = {"trained_on": {"spray_days_seen": list(range(46, 122)) + list(range(274, 336))}}   # 15 Feb-30 Apr, Oct-Nov
+    # 21 July, the weather goes back to 20 May: no first day that can be chosen brings a day of the season
+    hint = ad.season_hint("2026-07-21", "2026-05-20", "2026-07-21", meta)
+    assert hint.startswith("The next spray season the models know starts on Mon 21 Sep 2026.")       # 1 Oct less 10 days
+    assert "earlier first day" not in hint
+    # 20 May, the weather goes back to 10 April: an earlier first day lies in the season (up to 10 May with the margin)
+    hint = ad.season_hint("2026-05-20", "2026-04-10", "2026-05-20", meta)
+    assert hint == "To try the tool, open \"Settings\" and choose an earlier first day, for example Mon 11 May 2026."
+    # looking back from the summer while today is in September: a later first day helps
+    hint = ad.season_hint("2026-08-01", "2026-07-01", "2026-09-20", meta)
+    assert hint == "To try the tool, open \"Settings\" and choose a later first day, for example Sun 20 Sep 2026."
+    assert ad.next_season_day("2026-12-20", meta) == pd.Timestamp("2027-02-05")       # 15 Feb less 10 days
+    assert ad.next_season_day("2026-03-01", meta) == pd.Timestamp("2026-03-01")
+
+
+def test_place_notes_and_the_real_date():
+    assert ad.place_notes({"label": "Orléans", "latitude": 47.9, "longitude": 1.9, "country_code": "FR"}) == []
+    assert ad.place_notes({"label": "47.90, 1.90", "latitude": 47.9, "longitude": 1.9, "country_code": None}) == []
+    for place in ({"latitude": 52.5, "longitude": 13.4, "country_code": "DE"},      # Berlin
+                  {"latitude": 50.85, "longitude": 4.35, "country_code": "BE"},     # Brussels: inside the box, not France
+                  {"latitude": 40.4, "longitude": -3.7, "country_code": None}):     # typed coordinates in Spain
+        notes = ad.place_notes(place)
+        assert len(notes) == 1 and "The models were trained on French fields only" in notes[0], place
+    swapped = ad.place_notes({"latitude": 1.9, "longitude": 47.9, "country_code": None,
+                              "notes": ["latitude and longitude swapped?"]})
+    assert swapped[0] == "latitude and longitude swapped?" and "French fields" in swapped[1]
+    today = ad.real_today()
+    assert today == today.normalize() and today.tzinfo is None
+    assert ad.real_today("Europe/Paris").tzinfo is None and ad.real_today("Nowhere/Nothing").tzinfo is None
 
 
 def test_risk_grid_and_rule_of_thumb():
@@ -458,6 +517,7 @@ def test_farmer_tab_gives_an_answer_from_fetched_weather(monkeypatch, no_network
 @needs_models
 def test_farmer_tab_shows_the_kept_weather_when_the_service_is_down(monkeypatch, no_network):
     """A demonstration must not depend on a weather service being up at that minute."""
+    monkeypatch.setattr(ad, "real_today", lambda timezone=None: pd.Timestamp("2026-04-03"))   # the kept table is from today
     at = run_app(ROOT, monkeypatch)                  # the service answers: the table is kept on disk
     assert not at.exception, [e.value for e in at.exception]
     if errors(at):                                   # models mid-rewrite
@@ -476,8 +536,7 @@ def test_farmer_tab_shows_the_kept_weather_when_the_service_is_down(monkeypatch,
     assert "not available right now (error 503). Shown instead: the weather kept from the last successful request" in body
     assert "Its forecast starts on Fri 3 Apr 2026 and may be out of date." in body
     again = [str(x.value) for x in [*at.success, *at.warning] if str(x.value).startswith(("**You can", "**Wait", "**No clearly"))]
-    assert len(again) == 1 and "today" not in again[0]        # the kept forecast is old: no day is called "today"
-    assert again[0].replace("today (Fri 3 Apr 2026)", "Fri 3 Apr 2026") == first[0].replace("today (Fri 3 Apr 2026)", "Fri 3 Apr 2026")
+    assert again == first                                     # kept this morning: the same answer as from the service
 
 
 @needs_models
@@ -516,7 +575,106 @@ def test_farmer_tab_says_what_is_wrong_and_the_other_tabs_still_work(monkeypatch
     no_network["fetch_answer"] = lambda lat, lon: fake_weather("2026-04-20")              # today = 21 July 2026
     at = run_app(ROOT, monkeypatch)
     tabs_fine(at)
-    assert any("No answer for this time of year." in e and "choose an earlier first day" in e for e in errors(at))
+    # no first day that can be chosen (20 May to 21 July) brings a day of the season: say when the next one starts
+    assert any("No answer for this time of year." in e and "The next spray season the models know starts on" in e
+               and "choose an earlier first day" not in e for e in errors(at)), errors(at)
+
+
+def answers(at) -> list[str]:
+    return [str(x.value) for x in [*at.success, *at.warning, *at.error] if str(x.value).startswith("**")]
+
+
+@needs_models
+def test_farmer_tab_with_a_kept_forecast_that_is_days_old(monkeypatch, no_network):
+    """The service is down and the kept table is from an earlier day: its past forecast days are never offered,
+    and from three days on there is no answer at all."""
+    monkeypatch.setattr(ad, "real_today", lambda timezone=None: pd.Timestamp("2026-04-03"))
+    at = run_app(ROOT, monkeypatch)                  # the service answers: the table (today = 3 Apr) is kept on disk
+    assert not at.exception and not errors(at)
+
+    def down(lat, lon):
+        raise wx.WeatherError("The weather service is not available right now (error 503).")
+
+    no_network["fetch_answer"] = down
+    monkeypatch.setattr(ad, "real_today", lambda timezone=None: pd.Timestamp("2026-04-05"))      # two days later
+    at = run_app(ROOT, monkeypatch)
+    assert not at.exception, [e.value for e in at.exception]
+    start = by_label(at.date_input, "First day to check")
+    assert start.value == pd.Timestamp("2026-04-05").date() and start.max == pd.Timestamp("2026-04-05").date()
+    days = list(at.dataframe[0].value["Spray day"])
+    assert days[0] == "Sun 5 Apr 2026" and "Fri 3 Apr 2026" not in days and "Sat 4 Apr 2026" not in days
+    answer = answers(at)
+    assert len(answer) == 1 and "Fri 3 Apr" not in answer[0] and "Sat 4 Apr" not in answer[0]
+    body = texts(at)
+    assert "Its days before Sun 5 Apr 2026 are past, so the days checked start on Sun 5 Apr 2026." in body
+    assert "Yellow: old forecast" in body and "with an old forecast kept from" in body
+    # an earlier first day looks back; the days of the old forecast are still not checked
+    start.set_value(pd.Timestamp("2026-03-30").date()).run()
+    assert not at.exception
+    days = list(at.dataframe[0].value["Spray day"])
+    assert "Fri 3 Apr 2026" not in days and "Sat 4 Apr 2026" not in days and days[0] == "Mon 30 Mar 2026"
+    assert "The days from Fri 3 Apr 2026 to Sat 4 Apr 2026 come from an old forecast" in texts(at)
+
+    monkeypatch.setattr(ad, "real_today", lambda timezone=None: pd.Timestamp("2026-04-06"))      # three days later
+    at = run_app(ROOT, monkeypatch)
+    assert not at.exception, [e.value for e in at.exception]
+    assert not any(a.startswith(("**You can", "**Wait", "**No clearly")) for a in answers(at))
+    assert any(e.startswith("**The forecast is too old.** The weather service is not available right now (error 503).")
+               and "3 days ago" in e and "No spray answer" in e for e in errors(at)), errors(at)
+
+
+@needs_models
+def test_farmer_tab_asks_no_slope_and_says_why(monkeypatch):
+    at = run_app(ROOT, monkeypatch)
+    assert not at.exception, [e.value for e in at.exception]
+    assert not any(s.label == "The field is" for s in at.selectbox)
+    assert "the models do not respond to slope" in texts(at)
+    assert "Days after the spray day to add up" in [s.label for s in at.slider]
+    assert "no day from the spray day to 7 days after it loses" in texts(at)
+
+
+@needs_models
+def test_farmer_tab_warns_outside_france_and_about_odd_weather(monkeypatch, no_network):
+    no_network["find_answer"] = lambda name: [{"label": "Berlin, Land Berlin, Germany", "latitude": 52.52,
+                                               "longitude": 13.41, "country_code": "DE"}]
+
+    def storm(lat, lon):
+        w = fake_weather()
+        w.loc[w.attrs["today"] + pd.Timedelta(days=2), "rain_mm"] = 150.0
+        return w
+
+    no_network["fetch_answer"] = storm
+    at = run_app(ROOT, monkeypatch)
+    assert not at.exception, [e.value for e in at.exception]
+    warns = [str(w.value) for w in at.warning]
+    assert any("The models were trained on French fields only" in w for w in warns), warns
+    assert any(w.startswith("Rain of 150 mm on 5 Apr is outside what the models were trained on") for w in warns), warns
+    # typed coordinates the wrong way round
+    notes = []
+    wx.parse_coordinates("1.90, 47.90", notes)                         # what the place search gives for these numbers
+    no_network["find_answer"] = lambda name: [{"label": "1.90, 47.90", "latitude": 1.9, "longitude": 47.9,
+                                               "country_code": None, "notes": notes}]
+    no_network["fetch_answer"] = lambda lat, lon: fake_weather()
+    at = run_app(ROOT, monkeypatch)
+    assert not at.exception
+    warns = [str(w.value) for w in at.warning]
+    assert any("latitude and longitude swapped?" in w for w in warns) and any("French fields" in w for w in warns)
+
+
+@needs_models
+def test_farmer_tab_tells_apart_places_with_the_same_label(monkeypatch, no_network):
+    no_network["find_answer"] = lambda name: [
+        {"label": "Saint-Martin, Occitanie, France", "latitude": 43.10, "longitude": 0.30, "country_code": "FR"},
+        {"label": "Saint-Martin, Occitanie, France", "latitude": 44.60, "longitude": 3.90, "country_code": "FR",
+         "admin2": "Lozère"}]
+    at = run_app(ROOT, monkeypatch)
+    assert not at.exception, [e.value for e in at.exception]
+    box = by_label(at.selectbox, "Which place?")
+    assert box.options == ["Saint-Martin, Occitanie, France", "Saint-Martin, Occitanie, France (Lozère)"]
+    box.select_index(1).run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert no_network["fetch"][-1] == (44.6, 3.9)                    # the second place, not the first of that name
+    assert "Place: Saint-Martin, Occitanie, France (" in texts(at)
 
 
 @needs_models
