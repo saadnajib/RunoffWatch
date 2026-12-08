@@ -821,3 +821,59 @@ def test_risk_tab_says_when_its_table_leaves_out_days(tmp_path, monkeypatch):
     risk_table().to_csv(res / "risk_by_rain_and_time_share_of_dose.csv", index=False)
     at = run_app(tmp_path, monkeypatch)
     assert not at.exception and "not counted" not in texts(at)
+
+
+# --------------------------------------------------------------------------- #
+# How often is the spray-day answer wrong? (a made-up spray_verdict_check.json)
+# --------------------------------------------------------------------------- #
+def fake_spray_check(kind="held_out_years") -> dict:
+    def entry(n, pct, rule, events, said_ok, dangerous):
+        copy = {"said_ok": said_ok, "dangerous": dangerous, "dangerous_share_of_ok": dangerous / said_ok,
+                "ok_share": said_ok / events}
+        return {"rule_5mm": rule, "horizon_days": n, "limit_pct": pct, "events": events,
+                "methods": {"copy": copy,
+                            "rain_total_fitted": {"said_ok": 500, "dangerous": 20, "dangerous_share_of_ok": 0.04,
+                                                  "ok_share": 0.25},
+                            "rain_day_20mm": {"said_ok": 1200, "dangerous": 15, "dangerous_share_of_ok": 0.0125,
+                                              "ok_share": 0.6}},
+                "rain_rules_nearly_as_good": ["rain_day_20mm"], "rain_rules_as_good_or_better": [],
+                "rain_rule_nearly_as_good": True}
+    return {"file_kind": kind, "headline": [entry(7, 0.1, "with", 2000, 1250, 12), entry(7, 0.1, "without", 2000, 1300, 14),
+                                            entry(5, 0.2, "with", 2100, 1400, 7)]}
+
+
+def test_spray_check_texts():
+    check = fake_spray_check()
+    text = ad.spray_check_caption(check, 7, 0.1)
+    assert text == ("Checked against PRZM on 2,000 past sprayings in years the copy had never seen, with the weather that "
+                    "really fell: when the copy said OK (7 days after spraying, 0.1% of the dose), PRZM had a high-loss "
+                    "day after 12 (1.0%) of them. Errors of the weather forecast are not part of this check.")
+    assert "(5 days after spraying, 0.2% of the dose)" in ad.spray_check_caption(check, 5, 0.2)
+    assert "(7 days after spraying, 0.1% of the dose)" in ad.spray_check_caption(check, 3, 0.5)     # not there: 7 days, 0.1 %
+    about = ad.spray_check_about(check)
+    assert about.startswith(text)
+    assert "more than a set amount of rain" in about and "was not as good as the copy" in about
+    assert "20 mm of rain or more\" was nearly as good as the copy" in about and "the copy: 62%" in about
+    # only the held-out-year file may say "years the copy had never seen"; no file, no text
+    assert ad.spray_check_caption(fake_spray_check("new_runs")) is None
+    assert ad.spray_check_caption(None) is None and ad.spray_check_about({}) is None
+    broken = fake_spray_check()
+    broken["headline"][0]["methods"]["copy"]["said_ok"] = 0
+    assert ad.spray_check_caption(broken) is None
+
+
+@needs_models
+def test_app_shows_the_spray_check_only_when_it_exists(tmp_path, monkeypatch):
+    shutil.copytree(ROOT / "models", tmp_path / "models", ignore=shutil.ignore_patterns("delivered", "lstm.pt"))
+    at = run_app(tmp_path, monkeypatch)
+    assert not at.exception, [e.value for e in at.exception]
+    assert "Checked against PRZM" not in texts(at)
+    path = tmp_path / ad.SPRAY_CHECK_FILE
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps(fake_spray_check()))
+    at = run_app(tmp_path, monkeypatch)
+    assert not at.exception, [e.value for e in at.exception]
+    assert not errors(at), errors(at)
+    captions = [str(c.value) for c in at.caption]
+    assert any(c.startswith("Checked against PRZM on 2,000 past sprayings") for c in captions)
+    assert "- How often the answer of \"Should I spray?\" is wrong: Checked against PRZM" in texts(at)

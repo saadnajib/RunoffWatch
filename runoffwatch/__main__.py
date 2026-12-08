@@ -33,6 +33,8 @@ Commands (run in this order):
              exists, else models/) unless --models or --dataset is given
   design     run files for new simulations (spray date, dose, substance); nothing is uploaded
   run        analyse a single run folder (tables + plots)
+  spraycheck how often is the app's spray-day verdict (OK / Caution / Avoid) wrong? scored against PRZM's own
+             verdict on past sprayings -> <results>/spray_verdict_check.json and .csv (trains nothing)
   labelcheck Task 1 on runs labelled by another group: our verdict vs theirs -> <results>/labelled_runs_check.*
 """
 
@@ -59,6 +61,7 @@ DATASET_ARGS = {
     "whatif": {"models": "models"},
     "check": {"features": "features", "models": "models", "results": "results"},
     "calendar": {"features": "features", "results": "results"},
+    "spraycheck": {"features": "features", "models": "models", "results": "results", "interim": "features_from"},
 }
 TEST_ONLY_REFUSED = ("train", "lstm", "design", "france", "calendar")     # commands a test-only data set must never run
 DS = " (default: from --dataset)"
@@ -227,6 +230,16 @@ def build_parser() -> argparse.ArgumentParser:
     ca.add_argument("--features", default=None, help="feature table" + DS)
     ca.add_argument("--results", default=None, help="where the two tables go" + DS)
 
+    sc = sub.add_parser("spraycheck", help="score the app's spray-day verdict against PRZM's own verdict (trains nothing)")
+    sc.add_argument("--predictions", default=None,
+                    help="predictions to score (default: <features stem>_check_predictions.parquet for a test-only "
+                         "data set, else <features stem>_cv_predictions.parquet, both next to the feature table)")
+    sc.add_argument("--features", default=None, help="feature table the predictions were made from" + DS)
+    sc.add_argument("--models", default=None, help="model folder; only its meta.json is read (spray season)" + DS)
+    sc.add_argument("--results", default=None, help="where the two result files go" + DS)
+    sc.add_argument("--interim", default=None, nargs="+",
+                    help="interim folder(s) with the daily files, for the dry-day check" + DS)
+
     lc = sub.add_parser("labelcheck", help="Task 1 on runs someone else labelled: compare our verdict with their labels")
     lc.add_argument("folder", help="folder with laeufe_uebersicht.csv and ergebnisse/<Nr>_<substance>/<variant>/")
     lc.add_argument("--results", default="docs/results", help="where the two result files go (default: %(default)s)")
@@ -263,6 +276,8 @@ def resolve_paths(a: argparse.Namespace) -> argparse.Namespace:
         a.results, a.figures = str(Path(a.results) / a.scenario), str(Path(a.figures) / a.scenario)
         out = Path(a.out)
         a.out = str(out.with_name(f"{out.stem}_{a.scenario}{out.suffix}"))
+    if a.cmd == "spraycheck" and a.predictions is None:
+        a.predictions = predictions_default(a.features, bool(paths.get("test_only")))
     if paths.get("test_only") and a.cmd in TEST_ONLY_REFUSED:
         raise SystemExit(f"The data set '{a.dataset}' is only for testing the frozen models. `{a.cmd}` is refused; "
                          "use `check`.")
@@ -278,6 +293,30 @@ def resolve_paths(a: argparse.Namespace) -> argparse.Namespace:
         if a.variants and a.fields_from is None and Path(RERUN_OUT).is_dir():
             a.fields_from = RERUN_OUT
     return a
+
+
+def predictions_default(features: str, test_only: bool) -> str:
+    """The prediction file next to the feature table: that of `check` for a test-only data set, else of `train --cv`."""
+    f = Path(features)
+    return f.with_name(f"{f.stem}_{'check' if test_only else 'cv'}_predictions.parquet").as_posix()
+
+
+def spraycheck_inputs(a: argparse.Namespace) -> None:
+    """SystemExit naming the command that makes the first missing input of `spraycheck`."""
+    ds, test_only = a.dataset, bool(DATASETS[a.dataset].get("test_only"))
+    makers = [
+        (a.features, f"the feature table: make it with `python -m runoffwatch --dataset {ds} features`"),
+        (str(Path(a.models) / "meta.json"),
+         "the models' meta.json: " + ("this data set tests the frozen varied models; they come from "
+                                      "`python -m runoffwatch --dataset varied train`" if test_only else
+                                      f"make it with `python -m runoffwatch --dataset {ds} train`")),
+        (a.predictions, "the predictions: make them with " + (f"`python -m runoffwatch --dataset {ds} check`"
+                                                              if test_only else
+                                                              f"`python -m runoffwatch --dataset {ds} train --cv`")),
+    ]
+    for path, what in makers:
+        if not Path(path).is_file():
+            raise SystemExit(f"runoffwatch spraycheck: not found: {path}. This is {what}.")
 
 
 def parse_args(argv=None) -> argparse.Namespace:
@@ -472,6 +511,12 @@ def _run(a: argparse.Namespace) -> int:
         print(f"limits: {sorted(grid['limit_pct'].unique())} % of the dose | sprayed: {sorted(grid['sprayed'].unique())} | "
               f"rain days: {int(grid[(grid['limit_pct'] == grid['limit_pct'].min()) & (grid['sprayed'] == 'all')]['rain_days'].sum()):,}")
         print("written: " + ", ".join(str(Path(a.results) / f) for f in RISK_FILES.values()))
+    elif a.cmd == "spraycheck":
+        from .spraycheck import OUT_CSV, OUT_JSON, summary_lines, write_spray_check
+        spraycheck_inputs(a)
+        m = write_spray_check(a.predictions, a.features, a.models, a.results, a.interim)
+        print("\n" + "\n".join(summary_lines(m)))
+        print(f"details: {Path(a.results) / OUT_JSON}, {Path(a.results) / OUT_CSV} ({m['seconds']:.0f} s)")
     elif a.cmd == "labelcheck":
         import pandas as pd
         from .labelcheck import OUT_CSV, OUT_JSON, write_label_check

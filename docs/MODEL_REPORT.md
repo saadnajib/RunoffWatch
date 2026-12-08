@@ -764,6 +764,37 @@ puts the storm right after the spraying and loses 26.1 g/ha. (Screenshot of
 26 Nov 2026, models trained on the varied runs, dose 2.4 kg/ha; the two numbers were checked
 again with the code of 8 Dec 2026 and are unchanged.)
 
+### How often is the answer wrong? (8 Dec 2026; results pending)
+
+`python -m runoffwatch --dataset varied spraycheck` scores the answer of "Should I spray?" (OK,
+Caution, Avoid) against PRZM's own answer on past sprayings in the simulations. Both answers come
+from the same rule of the app, once with the copy's daily losses and once with PRZM's, over the same
+window: the spray day and the 3, 5 or 7 days after it. It counts how often the copy said OK while
+PRZM had a high-loss day (dangerous), how often it said Avoid while PRZM stayed under half the limit
+(costly), and the full 3 x 3 table, for every limit, all sprayings, by spray season and by year. On
+the same sprayings it scores rules that look at rain only ("Avoid if more than X mm fall in these
+days", X chosen on the other years; "Avoid if any day has 20 mm or more"; "always OK"), and says
+plainly when one of them is nearly as good as the copy.
+
+The held-out-year file (`docs/results/varied/spray_verdict_check.json`, from the predictions of
+`train --cv`) is the headline: each year was predicted by models that never saw it. The dose-check
+file (`docs/results/varied/dose_check/spray_verdict_check.json`, from
+`python -m runoffwatch --dataset dosecheck spraycheck`) is optimistic: its fields and years were in
+training.
+
+Limits: the weather is the weather that really fell, so errors of the weather forecast are not part
+of this check; the spray dates are those of the simulations, not days a farmer chose; the fields are
+the real field soils of the training runs only; and the comparison is with a simulator, not with
+fields. Days with less than 1 mm of rain are left out; a separate count in the daily files says how
+much PRZM loses on them.
+
+Results pending until the two commands are run on the project PC:
+```bash
+python -m runoffwatch --dataset varied spraycheck
+python -m runoffwatch --dataset dosecheck spraycheck
+```
+Details: docs/PROJECT_HANDOFF.md, section 6.15.
+
 ## 7. Limits
 
 1. **It copies a model.** PRZM is the "truth" here. Nothing was compared with measurements.

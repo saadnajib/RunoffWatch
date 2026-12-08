@@ -1413,6 +1413,82 @@ table that later rain days are not counted.
   particular field. The tab "Pick a spray day" does that.
 - It uses the rain of the day. To use it, someone needs a rain forecast.
 
+### 6.15 How often is the answer wrong? (8 Dec 2026; results pending)
+
+**Why.** The farmer tab says OK, Caution or Avoid for each spray day. The
+scores in 6.4 and 6.10 are about single days. They do not say how often
+the answer for a whole spraying is wrong. This check answers that.
+
+**What it is.** For past sprayings in the simulations, the app's own rule
+(`appdata.day_statuses`) is applied twice: once to the copy's daily losses
+and once to PRZM's. PRZM's answer counts as the truth. The window is the
+one the app uses: the spray day and the N days after it (N = 3, 5 and 7;
+`whatif.window_length`, shared with `compare_spray_days`, so the check and
+the app cannot drift apart; a test checks this). One spraying is one run
+and one spray date (date minus days since spraying). The copy is scored
+with and without the app's 5 mm rule (no spraying into rain); PRZM's
+answer comes from its loss only.
+
+A spraying is only scored when all its rows are trusted, the run goes on
+past the window, the years of the spray day and of the last window day were
+both scored, every rain day in the window has a prediction, and the spray
+day lies in a season the models know. The result file counts what was left
+out and why.
+
+What is counted, for each limit (0.01 to 0.5 % of the dose), each N, all
+sprayings, by spray season and by year:
+- **dangerous**: the copy said OK, PRZM had a high-loss day (Avoid);
+- **costly**: the copy said Avoid, PRZM's worst day stayed under half the
+  limit (PRZM: OK);
+- the full 3 x 3 table, and how many of PRZM's Avoid sprayings were missed.
+
+The copy is compared with rules that look at rain only, on the same
+sprayings: "Avoid if more than X mm fall in the window" (X chosen on the
+other years, one year left out at a time), "Avoid if any day has 20 mm or
+more" (the rule of thumb of 6.14), and "always OK". If a rain-only rule is
+nearly as good (at most 1 point more dangerous answers and at most 5
+points fewer OK answers), the command says so plainly. A separate count
+looks in the daily files for pesticide lost on days with less than 1 mm of
+rain (snow melt), which the feature table leaves out.
+
+**Which file is the headline.** `docs/results/varied/spray_verdict_check.json`
+scores the held-out-year predictions of `train --cv`: each year was
+predicted by models that never saw it. That is the honest number, and the
+only one the app shows. `docs/results/varied/dose_check/spray_verdict_check.json`
+scores the dose check (0.6 kg/ha). Its fields and years were in training,
+so it is optimistic; it shows the answer at a new dose, not in new years.
+The first file also records whether its row count equals `rows_scored` in
+`cv_summary.json`.
+
+**Limits.**
+- The weather is the weather that really fell. Errors of the weather
+  forecast are not part of this check, and in real use they are likely
+  the larger error.
+- The spray dates are those of the simulations, not days a farmer chose.
+- The fields are the real field soils of the training runs, and only these.
+- The truth is the simulator PRZM, not measurements on fields.
+
+**To do on the project PC** (the feature tables and prediction files are
+only there; nothing is trained):
+```bash
+python -m runoffwatch --dataset varied spraycheck
+python -m runoffwatch --dataset dosecheck spraycheck
+```
+Results pending until these are run. Each writes `spray_verdict_check.json`
+and `spray_verdict_check.csv` to the data set's results folder and prints a
+short table for N = 7 and 0.1 % of the dose. The app shows one sentence in
+"Should I spray?" and one line under "Limits" in "About" once the first
+file exists.
+
+**Time and memory.** Measured on made-up data (copies of the test fields)
+on a 4-core test machine: about 0.6 s and about 40 MB per million feature
+rows, on top of about 1 s and 450 MB to start (2.4 million rows: 2.3 s,
+555 MB; 9.6 million rows: 6.5 s, 840 MB). For the 22.6 million rows of the
+varied table that gives about 15 s and about 1.4 GB; allow a few minutes
+and 2 GB on the PC. The dry-day count adds about 10 ms for each run that
+is scored (one daily file each). The feature table is read in batches of
+one million rows with six columns only.
+
 ---
 
 ## 7. The spray-day advisor (Task 4, prototype)
@@ -2492,6 +2568,15 @@ farmer tab and 8 smaller faults were fixed (7.1, 10). To do on the project
 PC: run `python -m runoffwatch --dataset varied calendar` and
 `python -m runoffwatch calendar` again (6.14). Tests: 672 passed, 1 skipped
 without PyTorch.
+
+**Where the data is (8 Dec 2026):** the raw runs (corrected and varied, folders
+and zip copies) are on the project PC under `data/raw/`. The big feature tables
+(`features_fixed.parquet`, `features_varied.parquet`) and the held-out-year
+predictions are not: they were built on a cloud machine that has since been
+reset. Only the dose-check tables are on the PC. To rebuild them, run
+`inventory`, `qc`, `audit`, `features` for the corrected runs, then the same four
+with `--dataset varied` (README Part B). The risk-table refresh (`calendar`) and
+the held-out-year version of `spraycheck` (after `train --cv`) need them.
 
 **The first three steps for a new person:**
 1. Follow README Part A: install, run the tests, start the app and click

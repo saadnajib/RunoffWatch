@@ -375,3 +375,38 @@ def test_whatif_refuses_a_dose_the_models_were_not_trained_on():
         pytest.skip("no saved models in this checkout")
     doses = trained_doses(load_models(model_set()["models"])["meta"])
     assert "outside what the models" in _message(["whatif", "--dose", str(doses[-1] * 2)])
+
+
+def test_spraycheck_defaults_come_from_the_dataset():
+    """The held-out-year file for the varied data set, the file of `check` for the dose check."""
+    from runoffwatch.__main__ import TEST_ONLY_REFUSED
+    assert "spraycheck" not in TEST_ONLY_REFUSED
+    v, d = DATASETS["varied"], DATASETS["dosecheck"]
+    a = parse_args(["--dataset", "varied", "spraycheck"])
+    assert a.predictions == "data/processed/features_varied_cv_predictions.parquet"
+    assert (a.features, a.models, a.results, a.interim) == (v["features"], v["models"], v["results"], v["features_from"])
+    a = parse_args(["--dataset", "dosecheck", "spraycheck"])
+    assert a.predictions == "data/processed/features_dosecheck_check_predictions.parquet"
+    assert (a.features, a.models, a.results, a.interim) == (d["features"], d["models"], d["results"], d["features_from"])
+    a = parse_args(["--dataset", "varied", "spraycheck", "--features", "x/f.parquet"])
+    assert a.predictions == "x/f_cv_predictions.parquet"                   # follows the feature table given
+    a = parse_args(["--dataset", "varied", "spraycheck", "--predictions", "p.parquet", "--interim", "i1", "i2"])
+    assert a.predictions == "p.parquet" and a.interim == ["i1", "i2"]
+
+
+def test_spraycheck_names_the_command_that_makes_a_missing_input(tmp_path, monkeypatch):
+    from runoffwatch.__main__ import main
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(SystemExit, match=r"features_varied.parquet.*--dataset varied features"):
+        main(["--dataset", "varied", "spraycheck"])
+    Path("data/processed").mkdir(parents=True)
+    Path("data/processed/features_varied.parquet").write_text("x")
+    Path("data/processed/features_dosecheck.parquet").write_text("x")
+    with pytest.raises(SystemExit, match=r"meta.json.*--dataset varied train`"):
+        main(["--dataset", "varied", "spraycheck"])
+    Path("models/varied").mkdir(parents=True)
+    Path("models/varied/meta.json").write_text("{}")
+    with pytest.raises(SystemExit, match=r"features_varied_cv_predictions.parquet.*--dataset varied train --cv"):
+        main(["--dataset", "varied", "spraycheck"])
+    with pytest.raises(SystemExit, match=r"features_dosecheck_check_predictions.parquet.*--dataset dosecheck check"):
+        main(["--dataset", "dosecheck", "spraycheck"])
