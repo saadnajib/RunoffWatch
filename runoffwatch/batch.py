@@ -231,6 +231,11 @@ def qc_all(runs: list[Path], out_csv: str | Path, daily_dir: str | Path | None =
     out.to_csv(out_csv, index=False)
 
     ok = out[out["read_ok"]]
+    if ok.empty:
+        raise ValueError(
+            f"none of the {len(out)} runs could be read (see {out_csv}). If these are the folders made by "
+            "`rerun --variants`, their weather files are probably missing: run `python -m runoffwatch add-weather` "
+            "first, then `qc` again.")
     log.info("qc: %d runs read, %d failed to read, %d unstable (%.1f%%), %d with log errors",
              len(ok), (~out["read_ok"]).sum(), ok["unstable"].sum(),
              100 * ok["unstable"].mean() if len(ok) else 0, (ok["n_log_errors"] > 0).sum())

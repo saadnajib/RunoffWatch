@@ -140,6 +140,17 @@ def test_qc_all_writes_csv_and_parquet(two_batches, tmp_path):
     assert {"rain_mm", "pest_runoff_gha", "is_spike"} <= set(d.columns)
 
 
+def test_qc_all_says_what_to_do_when_no_run_can_be_read(tmp_path):
+    runs = []
+    for i in range(2):
+        r = tmp_path / "runs" / f"run_{i}"; r.mkdir(parents=True)
+        (r / "x.ZTS").write_text("nothing useful\n")
+        runs.append(r)
+    with pytest.raises(ValueError, match="add-weather"):
+        batch.qc_all(runs, tmp_path / "interim" / "runs_qc.csv", None, workers=1)
+    assert (tmp_path / "interim" / "runs_qc.csv").exists()
+
+
 def test_cli_inventory_and_qc(two_batches, tmp_path, capsys):
     root, _, _ = two_batches
     out = tmp_path / "interim"
