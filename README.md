@@ -66,6 +66,9 @@ app on top of it that tells a farmer on which day spraying loses the least pesti
 > - A code review on 8 Dec 2026 found no leak between training and test data; 7 faults in the farmer
 >   tab and 8 smaller faults were fixed (docs/PROJECT_HANDOFF.md, section 15). Still to do on the
 >   project PC: run `calendar` again (Part B, extras).
+> - New check: how often is the answer of "Should I spray?" wrong, scored against PRZM's own answer on
+>   past sprayings (`spraycheck`; docs/PROJECT_HANDOFF.md, section 6.15). Results pending until it is
+>   run on the project PC.
 
 ## Documents
 
@@ -497,6 +500,7 @@ set needs about 5 GB of free disk space (measured on the delivered data); both n
 | `python -m runoffwatch france` | Runs the surrogate on the 1979-2024 Agri4Cast weather for France (needs `france_weather_1979_2024.csv` in `data/raw/france_weather/`; pass it with `--weather`). `--spray DD.MM` and `--dose` set the spray day and dose of every year (default 01.03 and 2.4 kg/ha). Add `--scenario NAME` to keep a second spraying apart, for example `france --spray 15.10 --scenario autumn` (results go to `docs/results/autumn/`) | about 8 min |
 | `python -m runoffwatch design` | Writes run files for NEW simulations (varied spray date, dose, substance) into `data/design/`. Nothing is uploaded; see [docs/NEW_RUNS_PLAN.md](docs/NEW_RUNS_PLAN.md) | about 1 min |
 | `python -m runoffwatch --dataset dosecheck check` | Scores the frozen models on runs they were not trained on; trains nothing. Results go to `docs/results/varied/dose_check/` | not measured yet |
+| `python -m runoffwatch --dataset varied spraycheck`, then `python -m runoffwatch --dataset dosecheck spraycheck` | How often is the answer of "Should I spray?" wrong? Scores the app's OK / Caution / Avoid against PRZM's own answer on past sprayings, and against rules that look at rain only; trains nothing. Needs `train --cv` (and `check` for the dose check) first. Writes `spray_verdict_check.json` and `.csv` to the results folder (docs/PROJECT_HANDOFF.md, section 6.15) | under 1 min on test data; allow a few minutes |
 | `python -m runoffwatch --dataset varied calendar` | Writes the two risk-calendar tables (limit as a share of the dose) from the feature table; trains nothing. Without `--dataset` for the 1-March-only runs. Since 8 Dec 2026 the last row is "after 16 weeks" and also counts rain days more than a year after spraying; the stored tables leave those days out until both commands are run again on the project PC | under 1 min |
 
 The data set `dosecheck` is a test only: 500 extra runs with 0.6 kg/ha, a dose the models have not

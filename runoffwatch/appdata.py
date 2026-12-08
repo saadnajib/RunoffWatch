@@ -702,3 +702,66 @@ def season(label: str) -> str:
     if head.isdigit():
         return "Autumn (Oct-Nov)" if int(head) >= 8 else "Spring (Feb-Apr)"
     return "Other"
+
+
+# --------------------------------------------------------------------------- #
+# How often is the spray-day answer wrong? (spray_verdict_check.json, made by `spraycheck`)
+# --------------------------------------------------------------------------- #
+SPRAY_CHECK_FILE = Path("docs/results/varied/spray_verdict_check.json")    # the held-out-year result
+
+
+def spray_check_entry(check: dict | None, horizon: int = 7, limit_pct: float = 0.1) -> dict | None:
+    """The result for the app's own rule (with the 5 mm rule) at this window and limit, else at 7 days and 0.1 %.
+
+    None unless the file is the held-out-year check (only then were the years new to the copy) and the copy
+    said OK at least once."""
+    if dig(check, "file_kind") != "held_out_years":
+        return None
+    entries = [h for h in (dig(check, "headline") or []) if isinstance(h, dict) and h.get("rule_5mm") == "with"]
+
+    def find(n, pct):
+        return next((h for h in entries if h.get("horizon_days") == n and number(h.get("limit_pct")) is not None
+                     and abs(number(h["limit_pct"]) - float(pct)) < 1e-9), None)
+
+    h = find(int(horizon), limit_pct) or find(7, 0.1)
+    copy = dig(h, "methods", "copy")
+    if not isinstance(copy, dict) or not number(copy.get("said_ok")) or number(copy.get("dangerous")) is None:
+        return None
+    return h
+
+
+def spray_check_caption(check: dict | None, horizon: int = 7, limit_pct: float = 0.1) -> str | None:
+    """One sentence for the farmer tab: how often PRZM had a high-loss day after the copy said OK (None: no result)."""
+    h = spray_check_entry(check, horizon, limit_pct)
+    if h is None:
+        return None
+    c = h["methods"]["copy"]
+    return (f"Checked against PRZM on {int(h['events']):,} past sprayings in years the copy had never seen, with the "
+            f"weather that really fell: when the copy said OK ({h['horizon_days']} days after spraying, "
+            f"{fmt_pct_small(h['limit_pct'])} of the dose), PRZM had a high-loss day after "
+            f"{fmt_int(c['dangerous'])} ({fmt_pct(c.get('dangerous_share_of_ok'), 1, share=True)}) of them. "
+            "Errors of the weather forecast are not part of this check.")
+
+
+def spray_check_about(check: dict | None, horizon: int = 7, limit_pct: float = 0.1) -> str | None:
+    """The About tab's line: the caption plus how a rule that looks at rain only did on the same sprayings."""
+    text = spray_check_caption(check, horizon, limit_pct)
+    if text is None:
+        return None
+    h = spray_check_entry(check, horizon, limit_pct)
+    better, near = h.get("rain_rules_as_good_or_better") or [], h.get("rain_rules_nearly_as_good") or []
+    c = h["methods"]["copy"]
+    words = {"rain_total_fitted": "\"avoid if more than a set amount of rain falls in these days\" (the amount "
+                                  "chosen on the other years)",
+             "rain_day_20mm": "\"avoid if any of these days has 20 mm of rain or more\""}
+    parts = []
+    for m, rule in words.items():
+        r = dig(h, "methods", m)
+        if not isinstance(r, dict):
+            continue
+        how = "as good as the copy or better" if m in better else ("nearly as good as the copy" if m in near
+                                                                    else "not as good as the copy")
+        parts.append(f"The rain-only rule {rule} was {how}: it said OK for {fmt_pct(r.get('ok_share'), 0, share=True)} "
+                     f"of the sprayings (the copy: {fmt_pct(c.get('ok_share'), 0, share=True)}), and PRZM had a "
+                     f"high-loss day after {fmt_pct(r.get('dangerous_share_of_ok'), 1, share=True)} of them.")
+    return " ".join([text, *parts])

@@ -31,7 +31,7 @@ from runoffwatch import appdata as ad
 from runoffwatch import weather as wx
 from runoffwatch.models import DEFAULT_SHARE_OF_DOSE_PCT, MODEL_FILES, SHARE_OF_DOSE_LIMITS_PCT
 from runoffwatch.whatif import (CN_SETS, compare_spray_days, example_weather, load_models, predict_days,
-                                prepare_weather, soil_settings)
+                                prepare_weather, soil_settings, window_length)
 
 st.set_page_config(page_title="RunoffWatch", layout="wide")
 SET = ad.model_set()
@@ -332,6 +332,9 @@ def tab_farmer(models, error):
                    "Caution: one day reaches half of that. Avoid: at least one day reaches it, or it rains "
                    f"{ad.RAIN_DAY_MM:g} mm or more on the spray day itself. "
                    "No forecast: the forecast ends before those days do.")
+        checked = ad.spray_check_caption(jsn(ad.SPRAY_CHECK_FILE), horizon, limit)
+        if checked:
+            st.caption(checked)
         st.markdown("##### Rain at the field")
         last_counted = pd.Timestamp(table["spray_date"].iloc[-1]) + pd.Timedelta(days=horizon)
         show(rain_chart(weather, start, today, last_counted, first))
@@ -504,7 +507,7 @@ def day_by_day(weather, table, soil, models, plan, best_date):
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         days = predict_days(weather, pd.Timestamp(pick), soil, models, rate_kgha=dose,
-                            high_loss_pct_of_dose=limit).iloc[:horizon + 1]     # the spray day and the days after it
+                            high_loss_pct_of_dose=limit).iloc[:window_length(horizon)]     # the spray day and the days after it
     days = days.rename_axis("date").reset_index()
     days["day"] = days["date"].map(lambda d: f"{d.day} {d:%b}")
     c = colors()
@@ -1054,6 +1057,8 @@ def tab_france():
 # Tab 5: about
 # --------------------------------------------------------------------------- #
 def tab_about(models):
+    checked = ad.spray_check_about(jsn(ad.SPRAY_CHECK_FILE))
+    check_line = f"- How often the answer of \"{TAB_FARMER}\" is wrong: {checked}\n" if checked else ""
     st.markdown(f"""
 #### What this is
 PRZM is a simulator that computes how much pesticide washes off a field with rain.
@@ -1098,7 +1103,7 @@ Which share is serious depends on the compound. No value in this app is an offic
   shows one forecast, not a range. It needs the internet: the place name and the coordinates, rounded to
   about 1 km, are sent to the weather service Open-Meteo.
 - Everything copies a model; nothing here is a field measurement.
-""")
+{check_line}""")
     st.markdown("#### Loaded models")
     st.markdown(f"Model set: **{SET['name']}**, from `{SET['models']}`; results from `{SET['results']}`.")
     if models is None:

@@ -848,6 +848,36 @@ def test_varied_models_in_whatif(trained_varied):
     assert any("outside the doses" in n for n in out)
 
 
+def test_spray_check_verdict_is_the_apps_verdict(trained_varied):
+    """No drift: the check's verdict from daily losses equals day_statuses(compare_spray_days(...)) in the app."""
+    from runoffwatch import appdata as ad
+    from runoffwatch.spraycheck import app_verdicts
+    m = models.load_models(trained_varied["root"] / "models")
+    w = whatif.example_weather()
+    candidates = list(pd.date_range("2026-03-01", "2026-03-20"))
+    rain = [float(w.loc[c, "rain_mm"]) for c in candidates]
+    seen = set()
+    for dose in (1.2, 2.4):
+        days = [_predict(w, c, m, rate_kgha=dose) for c in candidates]
+        rows = pd.concat([pd.DataFrame({"event": i, "dsa": d["days_since_spraying"].to_numpy(),
+                                        "loss_pred": d["loss_gha"].to_numpy()}) for i, d in enumerate(days)])
+        events = pd.DataFrame({"event": range(len(candidates)), "dose": dose, "rain_spray_day_mm": rain})
+        for horizon in (3, 5, 7):
+            for pct in (0.01, 0.05, 0.1):
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore")
+                    table = whatif.compare_spray_days(w, candidates, horizon, models=m, rate_kgha=dose,
+                                                      high_loss_pct_of_dose=pct)
+                assert (table["days_covered"] == whatif.window_length(horizon)).all()
+                limit = ad.limit_gha(pct, dose)
+                for rule in (False, True):
+                    want = ad.day_statuses(table, limit, None, rain if rule else None)
+                    got = list(app_verdicts(events, rows, horizon, pct, "loss_pred", rule))
+                    assert got == want, (dose, horizon, pct, rule)
+                    seen |= set(got)
+    assert {"OK", "Avoid"} <= seen                   # the comparison covers more than one answer
+
+
 def test_alarm_by_share_of_dose_uses_the_dose_of_each_row():
     """0.1 % of the dose is 2.4 g/ha at 2.4 kg/ha and 0.24 g/ha at 0.24 kg/ha."""
     P = pd.DataFrame({"app_rate_kgha": [2.4, 2.4, 2.4, 0.24, 0.24, 0.24],

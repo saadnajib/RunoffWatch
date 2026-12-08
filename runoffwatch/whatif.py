@@ -205,6 +205,15 @@ def predict_days(weather: pd.DataFrame, spray_date, soil: dict | None = None, mo
     return out
 
 
+def window_length(horizon_days: int) -> int:
+    """Days a spray day is judged on: the spray day itself and the `horizon_days` days after it.
+
+    The one place that says how long the window is; `compare_spray_days` and the check of its verdict
+    against PRZM (spraycheck.py) both use it, so the two cannot drift apart.
+    """
+    return int(horizon_days) + 1
+
+
 def compare_spray_days(weather: pd.DataFrame, candidates, horizon_days: int = 14, soil: dict | None = None,
                        models: dict | None = None, model_dir: str | Path = "models",
                        rate_kgha: float = DEFAULT_RATE_KGHA,
@@ -242,7 +251,7 @@ def compare_spray_days(weather: pd.DataFrame, candidates, horizon_days: int = 14
             warnings.simplefilter("ignore")
             days = predict_days(w, c, soil, models, rate_kgha=rate_kgha, high_loss_pct_of_dose=high_loss_pct_of_dose)
         notes += [n for n in days.attrs["notes"] if n not in notes]
-        days = days.iloc[:horizon_days + 1]           # the spray day and the horizon_days days after it
+        days = days.iloc[:window_length(horizon_days)]          # the spray day and the horizon_days days after it
         window_days.update(days.index)
         worst = days["loss_gha"].idxmax()
         rows.append({
@@ -257,7 +266,7 @@ def compare_spray_days(weather: pd.DataFrame, candidates, horizon_days: int = 14
         })
     out = pd.DataFrame(rows)
     notes += [n for n in weather_range_notes(w, sorted(window_days), models["meta"]) if n not in notes]
-    full = out["days_covered"] == horizon_days + 1
+    full = out["days_covered"] == window_length(horizon_days)
     out["rank"] = out.loc[full, "predicted_loss_gha"].rank(method="min").astype("Int64").reindex(out.index)
     if not full.all():
         notes.append(f"{int((~full).sum())} candidate day(s) have fewer than {horizon_days} days of weather after "
