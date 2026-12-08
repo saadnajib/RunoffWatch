@@ -2,8 +2,9 @@
 
 Updated after the project presentation (4 Nov 2026), the first full run on
 the real data (12 Nov 2026), the second round of work (16 Nov 2026) and the corrected re-run with
-retrained models (23 Nov 2026), and the rerun of all models and tests with the warm-up rule
-(25 Nov 2026, evening). Results so far: [DATA_REPORT.md](DATA_REPORT.md),
+retrained models (23 Nov 2026), the rerun of all models and tests with the warm-up rule
+(25 Nov 2026, evening), the frozen models and the dose check (26-27 Nov 2026), the risk calendar
+and farmer tabs (29-30 Nov 2026), and the state on 8 Dec 2026. Results so far: [DATA_REPORT.md](DATA_REPORT.md),
 [MODEL_REPORT.md](MODEL_REPORT.md).
 
 **What the supervisor asked for, and where it stands**
@@ -11,10 +12,10 @@ retrained models (23 Nov 2026), and the rerun of all models and tests with the w
 | Feedback from the presentation | Status |
 |---|---|
 | The surrogate model is what makes this project different; make it the core | First version trained and evaluated (Phase 4) |
-| Frame it as a decision tool for farmers ("spray today or wait?") | Prototype works for spray-day comparison; product / dose comparison is **not possible with this data**; new runs are prepared (Phases 5 and 6) |
+| Frame it as a decision tool for farmers ("spray today or wait?") | Seven-tab app; the first tab "Should I spray?" gets the forecast itself and says "spray today" or "wait". Spray dates and doses can be compared since the varied runs (25 Nov 2026); other products cannot yet (Phases 5 and 6) |
 | Look into the extreme days and the odd decay numbers; ask Landau | Done: two input settings were wrong (Henry constant, reference soil moisture); all fields re-run with corrected settings and all models retrained, see DATA_REPORT.md section 6. Confirmation from the model owners is pending |
 | Check related work, find baselines to beat | First review in [RELATED_WORK.md](RELATED_WORK.md); two baselines implemented |
-| Visualise the data | 11 figures in `docs/figures/` |
+| Visualise the data | 17 figures in `docs/figures/` (54 with the sub-folders `delivered/` and `varied/`) |
 
 ## Phase 0 – Repository setup ✅
 Reader, tests, CI, data layout.
@@ -28,7 +29,7 @@ and soil vary; pesticide, dose and spray date do not.
 as a second opinion, analysis of which settings cause the breakdown.
 
 Still to do:
-- [ ] Send the questions in DATA_REPORT.md §4 to the Landau group (Sarah)
+- [ ] Send the questions in DATA_REPORT.md §5 to the Landau group (Sarah)
 - [ ] Sarah reviews about 20 flagged and 20 unflagged runs by eye
 - [x] Simulations re-run locally with corrected settings (23 Nov 2026) and everything redone on them
 - [x] Warm-up period investigated (25 Nov 2026): the first crop cycle starts before the simulation,
@@ -59,12 +60,19 @@ Still to do:
 ## Phase 5 – Farmer tool ✅ (prototype)
 `streamlit run app.py` or `python -m runoffwatch whatif`. Compares candidate
 spray days for a weather table and a soil.
-- [x] New five-tab app (25 Nov 2026): compare spray days, how good the copy is, spray date,
-      45 years of French weather (1 March or 15 October), about and limits
+- [x] New app (25 Nov 2026), redesigned on 26 Nov; now seven tabs: "Should I spray?", "Pick a spray
+      day", "Risk calendar", "Is the copy right?", "Spring or autumn?", "45 years of weather", "About"
+- [x] High-loss limit as a share of the dose (26 Nov 2026; start value 0.1 %, adjustable)
+- [x] Risk calendar tab with the limit as a share of the dose (29 Nov 2026; command `calendar`)
+- [x] Farmer tab "Should I spray?" (29 Nov 2026): gets the rain of the last days and the forecast
+      itself (`runoffwatch/weather.py`, Open-Meteo), checks nine spray days and gives one answer
+- [x] Real forecast weather fed in: the live forecast works on the project PC (tried 30 Nov 2026);
+      not yet tried on other machines or on a phone
 
 Still to do:
-- [ ] Feed real forecast weather (and Agri4Cast history for the 30 days before)
 - [ ] Show uncertainty (for example a range from several forecast members)
+- [ ] Agronomy check of the 5 mm rain rule (a spray day with 5 mm of rain or more is "Avoid") and
+      of the dose (environmental-science side)
 
 ## Phase 6 – New simulation runs (prepared; now possible locally)
 **25 Nov 2026:** runs with varied spray date and dose were made locally (`rerun --variants 2`,
@@ -73,6 +81,10 @@ section 4. Half-life (DT50) and sorption (Koc) are still not varied.
 `python -m runoffwatch design` writes the run files; see [NEW_RUNS_PLAN.md](NEW_RUNS_PLAN.md).
 - [x] Generator for a designed experiment: spray date, dose, half-life and sorption varied; control
       group that changes only the Henry constant
+- [x] Models frozen on 26 Nov 2026 (`models/FROZEN.json`), so that later tests on new runs are honest
+- [x] Dose check (27 Nov 2026): 500 runs with 0.6 kg/ha, a dose the models never saw; loss R² 0.980
+      (`docs/results/varied/dose_check/new_runs_check.json`). Tests the dose only: fields and weather were known
+- [ ] Independent test on new fields that played no part in training
 - [ ] Agreement of the model owners; the spray date must be read from the run file on their side
 - [ ] Submit, read the results with the existing pipeline, add dose / DT50 / Koc as model inputs
 - [ ] Then the advisor can compare days, doses and substances
@@ -97,7 +109,11 @@ section 4. Half-life (DT50) and sorption (Koc) are still not varied.
 - [ ] Verify the entries marked "[not verified]" in RELATED_WORK.md before citing them
 
 ## Open questions
-- [ ] Answers from Landau (DATA_REPORT.md §4)
+- [ ] Answers from Landau ([DATA_REPORT.md §5](DATA_REPORT.md#5-questions-for-the-landau-group)),
+      above all from the model owner on the two PRZM settings we changed (Henry constant and
+      reference soil moisture)
+- [ ] New data arrived from the course on 7 Dec 2026 (a sample table and a chemistry-group data set);
+      not yet examined or used
 - [x] Is "1 g/ha in one day" a sensible definition of a high-loss day? Answered: no, a fixed g/ha
       limit cannot hold across compounds whose doses differ by a factor of 100 or more
 - [x] Limit for a high-loss day as a share of the dose, adjustable (26 Nov 2026: in the app, start

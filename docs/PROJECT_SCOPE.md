@@ -3,7 +3,7 @@
 **Course:** ETX8 Landscape-modelling project, RPTU Kaiserslautern-Landau, winter 2026/27
 **Team:** Saad Najib (Computer Science) · Sarah [surname] (Environmental Science)
 **Slides:** https://claude.ai/artifact/Y82phRAgCapMtktvPri94c
-**Version:** 3 (16 Nov 2026), after the project presentation on 4 Nov 2026 and two rounds of work on the full data
+**Version:** 4 (8 Dec 2026), after the project presentation on 4 Nov 2026, the corrected re-run and the runs with other spray dates and doses
 
 ## One-sentence summary
 
@@ -17,7 +17,7 @@ after spraying, and we use it for a spray-day advisor prototype.
 |---|---|
 | The idea looks like the other two groups'. What is different? | The **surrogate model** is now the core of the project, not a bonus. The Landau side asked for one, and no published ML surrogate of PRZM was found (RELATED_WORK.md). |
 | Make it useful for a farmer: "spray today or tomorrow?" | A what-if tool on top of the surrogate (prototype exists). |
-| Could it also compare pesticide A with B, or doses? | **Not with the current data**: every run uses the same pesticide, dose and spray date. It needs new PRZM runs (requested from Landau). |
+| Could it also compare pesticide A with B, or doses? | **Doses and spray dates: yes.** The runs with other spray dates and doses were made on the project PC on 25 Nov 2026, and the models are trained on them. **Other pesticides: no.** Every run still uses Flufenacet; that needs new PRZM runs. |
 | The extreme days and decay numbers: bug or real? | Checked on all runs, then with local test runs: two input settings were wrong (Henry constant, reference soil moisture); all fields were re-run with corrected settings (DATA_REPORT.md, section 6). Data quality control became Task 1. |
 | Check related work and baselines | RELATED_WORK.md; two baselines are implemented and compared. |
 
@@ -38,8 +38,10 @@ settings 5,609 have a full ten-year result. Each run is a real field in France (
 of real pesticide applications) with its own soil, slope and Agri4Cast weather:
 10 years of daily weather (labelled 1990-1999, really 2006-2015), field and
 soil settings, and daily runoff and pesticide loss. 695 different weather
-files as delivered (740 after the re-run); slope and soil vary; pesticide (Flufenacet), dose (2.4 kg/ha), crop
-(winter cereals) and spray date (1 March) are the same in every run.
+files as delivered (740 after the re-run); slope and soil vary; pesticide (Flufenacet) and crop
+(winter cereals) are the same in every run. As delivered, every run is sprayed on 1 March with
+2.4 kg/ha. Since 25 Nov 2026 every field with a corrected result also has one copy sprayed in spring
+(15 Feb - 30 Apr) and one in autumn (1 Oct - 30 Nov), with 0.24, 1.20 or 2.40 kg/ha.
 Details and quality problems: [DATA_REPORT.md](DATA_REPORT.md).
 
 ## Tasks
@@ -50,7 +52,14 @@ Forest as a machine-learning second opinion, and an analysis of which run
 settings cause the breakdown. Output: a trusted subset and a list of
 questions for the model owners.
 
-### Task 2 – Surrogate of PRZM (core; first version done)
+### Task 2 – High-loss days and their drivers (first version done)
+Classifier for days with at least 1 g/ha pesticide loss; comparison with a
+rain rule, logistic regression and the surrogate; SHAP ranking of the drivers;
+risk calendar by month and by rain amount x time since spraying. Since 26 Nov 2026
+the app and the alarm scores count a high-loss day as a day that loses at least a
+chosen share of the dose (start value 0.1 %); the classifier still uses 1 g/ha.
+
+### Task 3 – Surrogate of PRZM (core; first version done)
 Two stages that follow the physics:
 
     runoff model          weather + soil                 -> mm of water running off
@@ -62,11 +71,6 @@ only learns PRZM's soil-moisture correction. Compared against the curve-number
 formula alone and a simple decay formula. Tested by leaving out one year at a
 time, on weather files never used in training.
 
-### Task 3 – High-loss days and their drivers (first version done)
-Classifier for days with at least 1 g/ha pesticide loss; comparison with a
-rain rule, logistic regression and the surrogate; SHAP ranking of the drivers;
-risk calendar by month and by rain amount x time since spraying.
-
 ### Task 4 – Spray-day advisor (prototype done)
 Streamlit app and command line: for a weather table and a soil, compare the
 predicted loss for several candidate spray days.
@@ -74,9 +78,9 @@ predicted loss for several candidate spray days.
 ### Task 5 – Extensions
 - **Second surrogate (LSTM), done:** a sequence model that reads the daily weather directly,
   compared with the tree surrogate on the same test data (MODEL_REPORT.md).
-- **New PRZM runs, prepared:** a designed experiment with varied spray date, dose and substance
-  properties, plus a control group for the Henry constant ([NEW_RUNS_PLAN.md](NEW_RUNS_PLAN.md)).
-  Now possible locally, since PRZM runs on our own Windows PC.
+- **New PRZM runs, partly done:** runs with other spray dates and doses were made on the project
+  PC on 25 Nov 2026 (11,209 usable runs). Still only prepared: varied substance properties and a
+  control group for the Henry constant ([NEW_RUNS_PLAN.md](NEW_RUNS_PLAN.md)).
 - **More weather, done:** the surrogate was run on the 1979-2023 Agri4Cast weather for France
   (MODEL_REPORT.md).
 
@@ -93,16 +97,19 @@ A third team member on the Kaiserslautern side may join (approved by the supervi
 ## Limits
 
 - **Simulations, not measurements.** The surrogate reproduces PRZM. Nothing here was checked against field data.
-- **One pesticide, one dose, one crop, one spray date.** Results hold for Flufenacet at 2.4 kg/ha on winter
-  cereals sprayed on 1 March. The advisor is only meaningful for spraying in late winter / early spring.
+- **One pesticide and one crop.** Results hold for Flufenacet on winter cereals, sprayed between 15 Feb
+  and 30 Apr or between 1 Oct and 30 Nov, with doses from 0.24 to 2.4 kg/ha (what the models were
+  trained on, `models/varied/meta.json`). The advisor gives no answer outside these spray days and doses.
 - **Field edge only.** What happens in streams is out of scope (agreed with the supervisor).
 - **Daily resolution.** As in PRZM.
 - **Two settings in the delivered simulations were wrong**, so all pesticide results are from a local
   re-run with corrected settings (5,609 fields; 1,335 fields cannot be calculated by PRZM and are
   missing). The corrections are not yet confirmed by the model owners.
-- **Single years can be off:** over all years the total loss matches PRZM (0.99), but in single unseen
-  years it is between 0.86 and 1.12 times PRZM's.
-- **Ten years of regional weather.** The 695 weather files share the same storms, so there are far fewer
+- **Single years can be off:** over all held-out years the total loss is 0.985 times PRZM's, but in single
+  unseen years it is between 0.950 and 1.082 times PRZM's (runs with varied dates and doses). For the
+  runs sprayed on 1 March only it is 0.948, and 0.831 to 1.086 in single years
+  (`results/varied/cv_summary.json`, `results/cv_summary.json`).
+- **Ten years of regional weather.** The 740 weather files share the same storms, so there are far fewer
   independent weather events than rows. Scores differ noticeably from one held-out year to another.
 
 ## Deliverables

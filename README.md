@@ -6,6 +6,65 @@ spraying, and a small **spray-day advisor** uses it to compare spray days.
 
 Course project, ETX8 Landscape modelling, RPTU Kaiserslautern-Landau.
 
+## The project in ten minutes
+
+**What it is.** PRZM is a simulator from the US Environmental Protection Agency that is used in
+the EU (FOCUS) to compute, day by day, how much water and pesticide run off a field after rain.
+We were given about 10,000 PRZM runs for real fields in France. We trained a machine-learning copy
+(a "surrogate") that gives almost the same daily answers about 60 times faster, and built a small
+app on top of it that tells a farmer on which day spraying loses the least pesticide.
+
+**The four tasks and their results.**
+
+| Task | Result in one line |
+|---|---|
+| **Task 1.** Find the broken simulations | Two PRZM settings in the delivered runs were wrong (Henry constant, reference soil moisture); all fields were re-run with corrected settings, and 5,609 fields have a full, trusted ten-year result |
+| **Task 2.** High-loss days and what drives them | At a limit of 0.1 % of the dose the copy finds 91.9 % of the high-loss days, and 91.6 % of its alarms are real; autumn spraying loses about 5 times more on average (2 to 8 times, depending on the half-month) |
+| **Task 3.** The fast copy (surrogate) | Daily pesticide loss R² 0.965 on years it never saw; about 60 times faster than PRZM |
+| **Task 4.** The spray-day advisor | A seven-tab app; the first tab gets the weather forecast itself and says "spray today" or "wait" |
+
+**Headline numbers** (each year 1991-1999 left out of training once and used as the test year):
+
+| | Varied dates and doses | 1 March only |
+|---|---|---|
+| Runoff water, daily R² | 0.986 | 0.986 |
+| Pesticide loss, daily R² | 0.965 | 0.948 |
+| Sum of all loss, copy / PRZM (range over years) | 0.985 (0.950-1.082) | 0.948 (0.831-1.086) |
+| Alarms that are real / high-loss days found (limit 0.1 % of the dose) | 91.6 % / 91.9 % | 88.2 % / 91.3 % |
+| Pesticide loss R² at 0.6 kg/ha, a dose the models never saw | 0.980 | - |
+
+- **R²** says how close the copy is to PRZM: 1 is a perfect copy, 0 is no better than always
+  guessing the average.
+- A **high-loss day** is a rain day on which the field loses at least 0.1 % of the sprayed dose.
+  The 0.1 % is our own starting value, not an official limit; the app lets you change it.
+- **Varied dates and doses**: the models the app uses. They learned from runs sprayed on many days
+  in spring (15 Feb - 30 Apr) and autumn (1 Oct - 30 Nov) with 0.24, 1.2 or 2.4 kg/ha, plus the
+  runs sprayed on 1 March. **1 March only**: the earlier models, which saw only runs sprayed on
+  1 March with 2.4 kg/ha. Sources: `docs/results/varied/cv_summary.json`,
+  `docs/results/cv_summary.json`, `docs/results/varied/dose_check/new_runs_check.json`.
+
+**The app.** Start it with `streamlit run app.py` (install first, see Part A below).
+
+![The first tab of the app, "Should I spray?"](docs/figures/app_screenshot.png)
+
+*The first tab, "Should I spray?". The picture was made with made-up weather, not a real forecast.*
+
+> **State on 8 Dec 2026**
+> - The app has seven tabs: "Should I spray?", "Pick a spray day", "Risk calendar", "Is the copy
+>   right?", "Spring or autumn?", "45 years of weather", "About".
+> - A high-loss day is set as a share of the dose (start value 0.1 %), no longer as a fixed g/ha.
+> - The saved models were frozen on 26 Nov 2026 (`models/FROZEN.json`), so later tests on new runs
+>   are honest.
+> - The check at 0.6 kg/ha, a dose the models never saw, passed: loss R² 0.980.
+> - The live forecast of "Should I spray?" works on the project PC.
+> - Still open: answers from the model owner in Landau on two PRZM settings (Henry constant and
+>   reference soil moisture); an independent test on new fields; an agronomy check of the 5 mm
+>   rain rule and of the dose (environmental-science side).
+> - New data arrived from the course on 7 Dec 2026 (a sample table and a chemistry-group data set);
+>   not yet examined or used.
+
+## Documents
+
 | Read this | For |
 |---|---|
 | [docs/DATA_REPORT.md](docs/DATA_REPORT.md) | What the simulation data contains and which part can be trusted |
@@ -16,35 +75,15 @@ Course project, ETX8 Landscape modelling, RPTU Kaiserslautern-Landau.
 | [docs/ROADMAP.md](docs/ROADMAP.md) | What is done and what is next |
 | [Progress slides](https://claude.ai/artifact/VzutykKbE1M1tja2ZrZHcj) · [first pitch](https://claude.ai/artifact/Y82phRAgCapMtktvPri94c) | Presentations (private until shared by the owner) |
 
-## Main results so far
-
-> **Current state, 25 Nov 2026, evening:** all models and tests were run again with a new
-> **warm-up rule**. In every run the first crop cycle starts before the simulation, so until
-> 12 Nov 1990 PRZM carries an irregular crop. Rain days before that date are now left out, and
-> pesticide results of sprayings made before it are not trusted. The year-by-year test therefore
-> has nine held-out years (1991-1999) instead of ten. All numbers below were recomputed with this
-> rule ([docs/DATA_REPORT.md, section 6](docs/DATA_REPORT.md#the-warm-up-period-25-nov-2026-evening)).
-> A new five-tab app was written, and a second 45-year run with spraying on 15 October was added.
->
-> **25 Nov 2026:** the models are now trained on simulations with **varied spray
-> dates and doses**. Every field with a corrected result got two more PRZM runs, one sprayed in
-> spring (15 Feb - 30 Apr) and one in autumn (1 Oct - 30 Nov), with 0.24, 1.20 or 2.40 kg/ha. The
-> earlier models, trained on the corrected runs that are all sprayed on 1 March with 2.4 kg/ha,
-> are kept for comparison. Details: [docs/MODEL_REPORT.md, section 4](docs/MODEL_REPORT.md#4-results-with-varied-spray-dates-and-doses).
->
-> **23 Nov 2026:** two settings in the delivered simulations were wrong (the Henry constant and
-> the reference soil moisture), which made the pesticide numbers wrong in every run; all fields
-> were re-run with [`rerun`](#step-2-redo-the-simulations-with-corrected-settings-windows-only)
-> ([docs/DATA_REPORT.md, section 6](docs/DATA_REPORT.md#6-local-re-runs-two-settings-are-wrong-23-nov-2026)).
-> The old results are kept in `docs/results/delivered/` and `docs/figures/delivered/`; an
-> old-vs-new table is at the top of [docs/MODEL_REPORT.md](docs/MODEL_REPORT.md).
+## Main results in detail
 
 - The data: 9,977 real fields in France (a random sample of real pesticide applications), each
   with its own soil, slope and Agri4Cast weather. After the corrected re-run **5,609 fields have a
   full ten-year result** (3,958 as delivered); 1,335 cannot be calculated by PRZM. The weather is
   labelled 1990-1999 but is really 2006-2015.
 - With the varied runs the models learn from 16,818 runs (the 5,609 runs sprayed on 1 March plus
-  11,209 runs with varied spray dates and doses): 24.6 million rain days. The pesticide is
+  11,209 runs with varied spray dates and doses): 22.6 million rain days (24.6 million before the
+  warm-up rule). The pesticide is
   Flufenacet in every run, and the crop is always winter cereals with the same crop calendar.
 - In the delivered simulations the pesticide numbers were broken (losses up to 1e34 g/ha) and,
   as the re-runs showed, wrong in all runs. In the corrected runs PRZM's own pesticide balance is
@@ -58,9 +97,13 @@ Course project, ETX8 Landscape modelling, RPTU Kaiserslautern-Landau.
   | Pesticide loss, daily R² (range over years) | **0.965** (0.907-0.976) | 0.948 (0.867-0.986) |
   | Sum of all loss, surrogate / PRZM (range over years) | **0.985** (0.950-1.082) | 0.948 (0.831-1.086) |
   | High-loss days, PR-AUC | **0.973** | 0.965 |
-  | Alarms that are real / high-loss days found (fixed limit of 1 g/ha) | **92.6 % / 92.6 %** | 91.7 % / 88.0 % |
+  | Alarms that are real / high-loss days found, limit 0.1 % of the dose (used in the app) | **91.6 % / 91.9 %** | 88.2 % / 91.3 % |
+  | Alarms that are real / high-loss days found, old fixed limit of 1 g/ha (kept for comparison) | **92.6 % / 92.6 %** | 91.7 % / 88.0 % |
 
-  With the varied data, 4,815,867 rain days were scored, 19,654 of them high-loss days. The old
+  "Varied dates and doses" means the models that learned from runs sprayed on many days in spring
+  and autumn with three doses (plus the 1 March runs); these are the models the app uses.
+  With the varied data, 4,815,867 rain days were scored, 19,654 of them high-loss days at the
+  old limit of 1 g/ha (15,798 at 0.1 % of the dose). The old
   weak year 1990 turned out to be the warm-up year: its rows were not a fair test and also
   disturbed training. Without them, daily loss R² rose from 0.917 to 0.965 (varied data). The
   copy is still weakest on the most extreme rain days (80 mm and more).
@@ -92,9 +135,35 @@ Everything describes the PRZM model for Flufenacet on winter cereals, sprayed be
 30 Apr or between 1 Oct and 30 Nov with 0.24 to 2.4 kg/ha. It is not validated against
 measurements.
 
+## History
+
+Earlier state notes, kept as they were written. The numbers in them may be older than the ones
+above.
+
+> **Current state, 25 Nov 2026, evening:** all models and tests were run again with a new
+> **warm-up rule**. In every run the first crop cycle starts before the simulation, so until
+> 12 Nov 1990 PRZM carries an irregular crop. Rain days before that date are now left out, and
+> pesticide results of sprayings made before it are not trusted. The year-by-year test therefore
+> has nine held-out years (1991-1999) instead of ten. All numbers below were recomputed with this
+> rule ([docs/DATA_REPORT.md, section 6](docs/DATA_REPORT.md#the-warm-up-period-25-nov-2026-evening)).
+> A new five-tab app was written, and a second 45-year run with spraying on 15 October was added.
+>
+> **25 Nov 2026:** the models are now trained on simulations with **varied spray
+> dates and doses**. Every field with a corrected result got two more PRZM runs, one sprayed in
+> spring (15 Feb - 30 Apr) and one in autumn (1 Oct - 30 Nov), with 0.24, 1.20 or 2.40 kg/ha. The
+> earlier models, trained on the corrected runs that are all sprayed on 1 March with 2.4 kg/ha,
+> are kept for comparison. Details: [docs/MODEL_REPORT.md, section 4](docs/MODEL_REPORT.md#4-results-with-varied-spray-dates-and-doses).
+>
+> **23 Nov 2026:** two settings in the delivered simulations were wrong (the Henry constant and
+> the reference soil moisture), which made the pesticide numbers wrong in every run; all fields
+> were re-run with [`rerun`](#step-2-redo-the-simulations-with-corrected-settings-windows-only)
+> ([docs/DATA_REPORT.md, section 6](docs/DATA_REPORT.md#6-local-re-runs-two-settings-are-wrong-23-nov-2026)).
+> The old results are kept in `docs/results/delivered/` and `docs/figures/delivered/`; an
+> old-vs-new table is at the top of [docs/MODEL_REPORT.md](docs/MODEL_REPORT.md).
+
 ## How to run it, step by step
 
-There are two ways to use this repository:
+There are three ways to use this repository:
 
 - **Part A: try it in 5 minutes.** No data needed. The trained models are already in the repository.
 - **Part B: redo the whole project from the raw simulation data**, with the corrected simulations.
@@ -142,14 +211,14 @@ Your prompt now starts with `(.venv)`. Do this "switch on" step again each time 
 pip install -e ".[dev,app]"
 ```
 
-**Step 4. Check that it works.** This runs the automatic tests (about 15 seconds).
+**Step 4. Check that it works.** This runs the automatic tests (about a minute).
 
 ```bash
 python -m pytest -q
 ```
 
-With PyTorch installed you should see `623 passed`. Without PyTorch the LSTM tests are skipped
-and show as `skipped`; that is fine.
+With PyTorch installed you should see `623 passed`. Without PyTorch you should see `611 passed,
+1 skipped`: the whole LSTM test file is skipped. That is fine.
 
 **Step 5. Ask the model a question.** This compares 7 possible spray days for a made-up weather example.
 
@@ -175,11 +244,11 @@ belongs to; details are in fold-out boxes.
 
 | Tab | What it does |
 |---|---|
-| Should I spray? | Task 4, the farmer view: type a town, say how water behaves on the field and the slope; the tab gets the rain of the last days and the forecast itself, checks nine spray days and says "spray today" or "wait" (needs the internet) |
+| Should I spray? | Task 4, the farmer view: type a town, say how water behaves on the field and the slope; the tab gets the rain of the last days and the forecast itself, checks nine spray days and says "spray today" or "wait" (needs the internet). A spray day with 5 mm of rain or more is always "Avoid", whatever the predicted loss |
 | Pick a spray day | Task 4, the advisor: which spray day loses the least pesticide? Set weather, field and spraying in three steps; a green box names the best and the worst day |
 | Risk calendar | Task 2: how much rain after spraying is dangerous? PRZM's own results: the chance that a rain day is a high-loss day, by rain on the day and time since spraying, and by month, for spring or autumn spraying |
 | Is the copy right? | Tasks 3 and 2: does the copy get the amounts right, does it warn on the right days, and how fast is it |
-| Spring or autumn? | Task 2: PRZM's own results; spraying in autumn loses about 5 times more of the dose than in spring, and why |
+| Spring or autumn? | Task 2: PRZM's own results; spraying in autumn loses about 5 times more on average (2 to 8 times, depending on the half-month) of the dose than in spring, and why |
 | 45 years of weather | Task 3 put to use: the copy on 1979-2023 weather for all fields, spraying on 1 March or 15 October, side by side |
 | About | What this is, how to use each tab, the four tasks, what a high-loss day is, the limits and which models are loaded |
 
@@ -187,15 +256,16 @@ In the app a high-loss day is a day on which the field loses at least a chosen s
 (start value 0.1 %, adjustable from 0.01 to 0.5 %). The 0.1 % is our own starting value, not an
 official limit.
 
-The dose box in the tabs "Should I spray?" and "Pick a spray day" only takes doses the models
-were trained on (0.24 to 2.4 kg/ha for the current models).
+The dose box in the tabs "Should I spray?" and "Pick a spray day" only takes doses inside the
+trained range (0.24 to 2.4 kg/ha). A dose between the trained ones was checked at 0.6 kg/ha.
 
 The first tab, "Should I spray?", needs the internet: it sends the place name you type and the
 coordinates rounded to two decimals (about 1 km) to the public weather service Open-Meteo, and
 nothing else. All other tabs work offline. Outside the spray season (for example in winter after
 about 10 December) the first tab gives no answer; open "Settings" there and choose an earlier first
-day to look back. The live forecast has not yet been tried end to end (see
-docs/PROJECT_HANDOFF.md, section 7.1).
+day to look back. The live forecast was tried on the project PC on 30 Nov 2026 and works (see
+[docs/PROJECT_HANDOFF.md, section 7.1](docs/PROJECT_HANDOFF.md#71-the-app-rewritten-25-nov-redesigned-26-nov-risk-calendar-and-farmer-view-added-29-nov-2026)).
+It has not been tried on other machines or on a phone.
 
 Apart from the weather of the first tab, the app reads only the models and result tables that are
 in the repository. No simulation data is needed. Stop it with `Ctrl+C` in the terminal.
@@ -320,11 +390,14 @@ python -m runoffwatch --dataset varied audit
 python -m runoffwatch --dataset varied features
 ```
 ```bash
-python -m runoffwatch --dataset varied train
+python -m runoffwatch --dataset varied train --models models/varied_mine
 ```
 ```bash
 python -m runoffwatch --dataset varied train --cv
 ```
+
+The shipped `models/varied/` is frozen, so `train` needs a folder of its own (`--models`);
+`train --cv` writes no models and needs no `--models`.
 
 Optional, the 45-year run with the new models:
 
@@ -395,8 +468,11 @@ python -m runoffwatch train --cv
 
 The models that came with the repository are frozen (see the note under the extras), so `train`
 without `--models` stops with "The models in models are frozen". With `--models models/mine` your
-own models go to a folder of their own. The app and the extras keep using the shipped models unless
-you give them `--models models/mine` too.
+own models go to a folder of their own. Only `train`, `whatif` and `check` take `--models` (see
+`python -m runoffwatch <command> --help`); for example
+`python -m runoffwatch whatif --models models/mine`. The app has no model option: it always uses
+`models/varied/` when that folder is there, and otherwise `models/`. `france` and `calendar` take
+no `--models` either; they follow `--dataset`.
 
 On the delivered data these six steps took about 30 minutes on a laptop with 4 cores, most of it
 `train --cv`. The corrected data has more fields with results, so expect somewhat longer. One data
@@ -421,11 +497,12 @@ The saved models are frozen: `models/FROZEN.json` holds a fingerprint of every m
 
 **Step 4. Look at the results.**
 
-| The three project tasks | Where to look |
+| The four project tasks | Where to look |
 |---|---|
 | **Task 1.** Find the broken simulations | [docs/DATA_REPORT.md](docs/DATA_REPORT.md), numbers in `docs/results/quality_summary.json` |
 | **Task 2.** Predict high-loss days and explain them | [docs/MODEL_REPORT.md](docs/MODEL_REPORT.md), sections 3 to 5 |
 | **Task 3.** Fast copy of the simulator (emulator) | [docs/MODEL_REPORT.md](docs/MODEL_REPORT.md), sections 1 to 4; try it with Part A, steps 5 and 6 |
+| **Task 4.** Spray-day advisor | [docs/MODEL_REPORT.md, section 6](docs/MODEL_REPORT.md#6-spray-day-advisor-prototype); in the app, the tabs "Should I spray?" and "Pick a spray day" |
 
 Running Part B overwrites the figures and result files that came with the repository
 (`docs/results/`, `docs/figures/`). The reports were written with exactly those files, so small
@@ -493,7 +570,7 @@ report for one single run.
 | `runoffwatch/whatif.py`, `app.py` | Spray-day advisor (library and command line; high-loss limit as a share of the dose) and the seven-tab Streamlit app |
 | `runoffwatch/weather.py` | Place search and weather (last days and forecast) from Open-Meteo for the tab "Should I spray?"; standard library only |
 | `runoffwatch/figures.py`, `report.py` | Figures and single-run report |
-| `models/` | Trained models (LightGBM text files, 2 MB) |
+| `models/` | Trained models (LightGBM text files, about 16 MB with the sub-folders `varied/` and `delivered/`) |
 | `docs/figures/`, `docs/results/` | Figures and result tables used in the reports |
 | `runoffwatch/lstm.py` | Second surrogate: an LSTM, compared with the trees |
 | `runoffwatch/longrun.py` | Surrogate on 45 years of Agri4Cast weather for France |
