@@ -32,6 +32,7 @@ Commands (run in this order):
   whatif     spray-day comparison from a weather file (uses the trained surrogate in <models>)
   design     run files for new simulations (spray date, dose, substance); nothing is uploaded
   run        analyse a single run folder (tables + plots)
+  labelcheck Task 1 on runs labelled by another group: our verdict vs theirs -> <results>/labelled_runs_check.*
 """
 
 import argparse
@@ -173,6 +174,10 @@ def build_parser() -> argparse.ArgumentParser:
     ca = sub.add_parser("calendar", help="risk calendar with the high-loss limit as a share of the dose (trains nothing)")
     ca.add_argument("--features", default=None, help="feature table" + DS)
     ca.add_argument("--results", default=None, help="where the two tables go" + DS)
+
+    lc = sub.add_parser("labelcheck", help="Task 1 on runs someone else labelled: compare our verdict with their labels")
+    lc.add_argument("folder", help="folder with laeufe_uebersicht.csv and ergebnisse/<Nr>_<substance>/<variant>/")
+    lc.add_argument("--results", default="docs/results", help="where the two result files go (default: %(default)s)")
 
     r = sub.add_parser("run", help="analyse one run folder")
     r.add_argument("folder")
@@ -374,6 +379,19 @@ def main(argv=None) -> int:
         print(f"limits: {sorted(grid['limit_pct'].unique())} % of the dose | sprayed: {sorted(grid['sprayed'].unique())} | "
               f"rain days: {int(grid[(grid['limit_pct'] == grid['limit_pct'].min()) & (grid['sprayed'] == 'all')]['rain_days'].sum()):,}")
         print("written: " + ", ".join(str(Path(a.results) / f) for f in RISK_FILES.values()))
+    elif a.cmd == "labelcheck":
+        import pandas as pd
+        from .labelcheck import OUT_CSV, OUT_JSON, write_label_check
+        try:
+            m = write_label_check(a.folder, a.results)
+        except FileNotFoundError as e:
+            raise SystemExit(f"Not found: {e}. Give the folder that holds laeufe_uebersicht.csv.") from None
+        print(f"\nruns compared: {m['runs_compared']} | agree: {m['agreement']} | disagree: {len(m['disagreements'])}")
+        print(pd.DataFrame(m["confusion_table"]).T.to_string())
+        for d in m["disagreements"]:
+            print(f"  {d['run_id']}: theirs {d['their_class']}, ours {d['our_verdict']} - {d['reason']}")
+        print("skipped: " + "; ".join(m["sub_checks_skipped"]))
+        print(f"details: {Path(a.results) / OUT_JSON}, {Path(a.results) / OUT_CSV}")
     elif a.cmd == "run":
         from .report import analyze_run
         analyze_run(a.folder, a.out)

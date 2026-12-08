@@ -1,0 +1,88 @@
+{
+  "what": "our Task-1 checker (trust rule 'balance') against labels made by another group",
+  "data_folder": "Data for KL",
+  "trust_rule": "trusted = PRZM yearly pesticide balance error <= tolerance and not crashed",
+  "balance_tolerance_kgha": 0.001,
+  "agreement_means": "trusted <-> their 'plausible'; not trusted <-> any other class",
+  "runs_compared": 209,
+  "label_rows_without_run_folder": [],
+  "run_folders_without_label": [],
+  "full_length_days": 3653,
+  "their_classes": {
+    "plausible": 194,
+    "slightly elevated": 6,
+    "mass error": 6,
+    "aborted": 3
+  },
+  "our_verdicts": {
+    "trusted": 199,
+    "not trusted": 10
+  },
+  "confusion_table": {
+    "trusted": {
+      "plausible": 194,
+      "slightly elevated": 5,
+      "mass error": 0,
+      "aborted": 0
+    },
+    "not trusted": {
+      "plausible": 0,
+      "slightly elevated": 1,
+      "mass error": 6,
+      "aborted": 3
+    }
+  },
+  "agreement": 204,
+  "disagreements": [
+    {
+      "run_id": "003_Diflufenican/henry_kuenstlich_1e-01",
+      "their_class": "slightly elevated",
+      "our_verdict": "trusted",
+      "reason": "largest yearly PRZM balance error 0.00019 kg/ha <= 0.001, full length"
+    },
+    {
+      "run_id": "003_Diflufenican/henry_kuenstlich_3e-02",
+      "their_class": "slightly elevated",
+      "our_verdict": "trusted",
+      "reason": "largest yearly PRZM balance error 9.2e-05 kg/ha <= 0.001, full length"
+    },
+    {
+      "run_id": "019_Pendimethalin/henry_kuenstlich_1e-01",
+      "their_class": "slightly elevated",
+      "our_verdict": "trusted",
+      "reason": "largest yearly PRZM balance error 7.6e-05 kg/ha <= 0.001, full length"
+    },
+    {
+      "run_id": "026_Metaldehyde/henry_berechnet",
+      "their_class": "slightly elevated",
+      "our_verdict": "trusted",
+      "reason": "largest yearly PRZM balance error 0.00039 kg/ha <= 0.001, full length"
+    },
+    {
+      "run_id": "028_Dicamba/henry_kuenstlich_1e-03",
+      "their_class": "slightly elevated",
+      "our_verdict": "trusted",
+      "reason": "largest yearly PRZM balance error 0.00033 kg/ha <= 0.001, full length"
+    }
+  ],
+  "information_only": {
+    "decay_rule_unstable": {
+      "plausible": 0,
+      "slightly elevated": 0,
+      "mass error": 3,
+      "aborted": 2
+    },
+    "runoff_exceeds_applied": 5,
+    "runs_with_warm_up": 209,
+    "warm_up_until": "2016-11-12"
+  },
+  "sub_checks_used": [
+    "PRZM yearly pesticide balance error (.OUT)",
+    "run length (crashed or not, .ZTS)"
+  ],
+  "sub_checks_skipped": {
+    "weather check (rain in .met = PRCP in .ZTS)": "no .met weather file in these runs",
+    "run log scan (ERROR lines in mc.log)": "no mc.log in these runs",
+    "envelope rule (loss per mm of runoff above the reference year)": "made for one substance on many fields, learned from a clean first year; here 84 substances on one field, and the artificial Henry runs break in the first year already, so there is no clean reference. For the corrected data it is information only anyway"
+  }
+}
