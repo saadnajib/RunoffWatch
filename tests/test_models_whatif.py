@@ -261,8 +261,8 @@ def test_compare_spray_days(trained):
     assert [str(d) for d in out["spray_date"]] == cands
     assert (out["predicted_loss_gha"] >= 0).all()
     assert (out["high_loss_days"] >= 0).all()
-    assert out["days_covered"].tolist() == [14, 14, 14, 14, 6]     # weather ends 4 April
-    # only candidates with a full 14-day window are ranked; the truncated one must not win by default
+    assert out["days_covered"].tolist() == [15, 15, 15, 15, 6]     # the spray day and 14 days after it; weather ends 4 April
+    # only candidates with a full window are ranked; the truncated one must not win by default
     assert out["rank"].isna().tolist() == [False, False, False, False, True]
     full = out[out["rank"].notna()]
     assert full["rank"].min() == 1 and full["rank"].between(1, 4).all()
@@ -1027,3 +1027,54 @@ def test_risk_by_share_of_dose_counts_by_dose_and_spray_season(tmp_path):
     for f in models.RISK_FILES.values():
         saved = pd.read_csv(tmp_path / "res" / f)
         assert set(saved["limit_pct"]) == set(models.SHARE_OF_DOSE_LIMITS_PCT)
+
+
+# --------------------------------------------------------------------------- #
+# Spray-day window and weather outside the training range (farmer view review)
+# --------------------------------------------------------------------------- #
+def test_compare_spray_days_counts_the_spray_day_and_the_days_after_it(trained):
+    """horizon_days = 7 means the spray day and the 7 days after it: a storm 7 days later counts."""
+    w = whatif.example_weather()
+    days = _predict(w, WEATHER_SPRAY, trained["models"])
+    out = whatif.compare_spray_days(w, [WEATHER_SPRAY], horizon_days=7, models=trained["models"])
+    assert out["days_covered"].iloc[0] == 8 and out["rank"].iloc[0] == 1
+    assert out["predicted_loss_gha"].iloc[0] == pytest.approx(round(float(days["loss_gha"].iloc[:8].sum()), 3))
+    dry = w.assign(rain_mm=0.0)
+    dry.loc[WEATHER_SPRAY + pd.Timedelta(days=7), "rain_mm"] = 30.0
+    out = whatif.compare_spray_days(dry, [WEATHER_SPRAY], horizon_days=7, models=trained["models"])
+    assert out["rain_in_window_mm"].iloc[0] == 30.0                   # the 7th day after spraying is in the window
+    out = whatif.compare_spray_days(dry, [WEATHER_SPRAY], horizon_days=6, models=trained["models"])
+    assert out["rain_in_window_mm"].iloc[0] == 0.0 and out["days_covered"].iloc[0] == 7
+
+
+def test_weather_range_notes_name_the_day_and_the_trained_range():
+    meta = {"trained_on": {"feature_ranges": {"rain_mm": [1.0, 48.0], "rain_7d_mm": [0.0, 400.0],
+                                              "temp_c": [-5.3, 27.5]}}}
+    idx = pd.date_range("2026-02-01", periods=50, name="date")
+    w = pd.DataFrame({"rain_mm": 0.0, "temp_c": 8.0}, index=idx)
+    w.loc["2026-03-12", "rain_mm"] = 150.0                            # a storm far above the training range
+    w.loc["2026-03-13", "temp_c"] = 35.0                              # hot, but dry: the models are not asked
+    w.loc[["2026-03-14", "2026-03-15"], ["rain_mm", "temp_c"]] = [[2.0, -9.0], [3.0, 30.0]]   # cold and hot rain days
+    notes = whatif.weather_range_notes(w, pd.date_range("2026-03-10", "2026-03-16"), meta)
+    assert notes == [
+        "Rain of 150 mm on 12 Mar is outside what the models were trained on (up to 48 mm). Treat the answer as a guess.",
+        "A mean temperature of 30.0 °C on 15 Mar is outside what the models were trained on (-5.3 to 27.5 °C). "
+        "Treat the answer as a guess.",
+        "A mean temperature of -9.0 °C on 14 Mar is outside what the models were trained on (-5.3 to 27.5 °C). "
+        "Treat the answer as a guess."]
+    assert whatif.weather_range_notes(w, pd.date_range("2026-03-01", "2026-03-11"), meta) == []   # other days: nothing
+    assert whatif.weather_range_notes(w, [], meta) == [] and whatif.weather_range_notes(w, idx, {"trained_on": {}}) == []
+
+
+def test_compare_spray_days_reports_weather_outside_the_training_range(trained):
+    w = whatif.example_weather()
+    w.loc[WEATHER_SPRAY + pd.Timedelta(days=2), "rain_mm"] = 500.0
+    out = whatif.compare_spray_days(w, [WEATHER_SPRAY], horizon_days=7, models=trained["models"])
+    assert any(n.startswith("Rain of 500 mm on 3 Mar is outside what the models were trained on") for n in out.attrs["notes"])
+    out = whatif.compare_spray_days(w, [WEATHER_SPRAY + pd.Timedelta(days=3)], horizon_days=7, models=trained["models"])
+    assert not any(n.startswith("Rain of 500 mm") for n in out.attrs["notes"])     # the storm is before this window
+
+
+def test_soil_settings_still_take_a_slope():
+    """The farmer view no longer asks for the slope; other callers can still set it."""
+    assert whatif.soil_settings(slope_pct=8.0)["slope_pct"] == 8.0

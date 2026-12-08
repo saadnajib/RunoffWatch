@@ -212,6 +212,36 @@ def season_means(by_date: pd.DataFrame) -> dict:
 STATUSES = ["OK", "Caution", "Avoid", "No forecast", "Outside season"]
 CAUTION_SHARE = 0.5           # "Caution": the worst day after spraying reaches this share of the high-loss limit
 RAIN_DAY_MM = 5.0             # with this much rain on the spray day itself, the day is never offered for spraying
+MAX_KEPT_AGE_DAYS = 2         # a kept weather table whose forecast started longer ago than this gives no answer
+# The training fields lie in France; a rough box around it (latitude, longitude).
+FRANCE_BOX = {"lat": (41.0, 51.5), "lon": (-5.5, 10.0)}
+
+
+def real_today(timezone: str | None = None) -> pd.Timestamp:
+    """Today's date (midnight, without a time zone), in `timezone` if it is given and known, else on this computer.
+
+    The one place where the farmer view asks for the real date, so that tests can replace it."""
+    try:
+        now = pd.Timestamp.now(tz=timezone) if timezone else pd.Timestamp.now()
+    except Exception:                               # an unknown time zone name
+        now = pd.Timestamp.now()
+    return now.tz_localize(None).normalize() if now.tzinfo is not None else now.normalize()
+
+
+def place_notes(place: dict) -> list[str]:
+    """Warnings about where the field is: outside France (by the country code of the place search, or, without
+    one, by a box around France) the models are on ground they have not seen. Notes the place search attached
+    ('latitude and longitude swapped?') come first."""
+    notes = [str(n) for n in (place.get("notes") or [])]
+    lat, lon = number(place.get("latitude")), number(place.get("longitude"))
+    code = place.get("country_code")
+    outside = (code is not None and str(code).upper() != "FR") or (
+        lat is not None and lon is not None
+        and not (FRANCE_BOX["lat"][0] <= lat <= FRANCE_BOX["lat"][1] and FRANCE_BOX["lon"][0] <= lon <= FRANCE_BOX["lon"][1]))
+    if outside:
+        notes.append("This place is outside France. The models were trained on French fields only, so the answer "
+                     "here is a rough guess.")
+    return notes
 
 
 def in_spray_season(dates, meta: dict | None, tolerance_days: int = 10) -> list[bool]:
@@ -229,6 +259,34 @@ def in_spray_season(dates, meta: dict | None, tolerance_days: int = 10) -> list[
         else:
             out.append(min(abs(d.dayofyear - x) for x in seen) <= tolerance_days)
     return out
+
+
+def next_season_day(day, meta: dict | None, max_days: int = 400) -> pd.Timestamp | None:
+    """The first date from `day` on that `in_spray_season` accepts (with its margin); None if there is none."""
+    days = pd.date_range(pd.Timestamp(day).normalize(), periods=max_days)
+    ok = in_spray_season(days, meta)
+    return next((d for d, o in zip(days, ok) if o), None)
+
+
+def season_hint(start, earliest, latest_start, meta: dict | None, n_days: int = 9) -> str:
+    """What to do when none of the `n_days` days from `start` lies in the spray season.
+
+    Every first day from `earliest` to `latest_start` can be chosen, and each brings `n_days` days. If one of
+    those days lies in the season, say which way to move the first day; otherwise say when the next season starts.
+    """
+    start, earliest, latest_start = (pd.Timestamp(x).normalize() for x in (start, earliest, latest_start))
+    reach = pd.date_range(earliest, latest_start + pd.Timedelta(days=n_days - 1))
+    inside = [d for d, ok in zip(reach, in_spray_season(reach, meta)) if ok]
+    before = [d for d in inside if d < start]
+    after = [d for d in inside if d >= start + pd.Timedelta(days=n_days)]
+    if before:
+        return f"To try the tool, open \"Settings\" and choose an earlier first day, for example {fmt_day(before[-1])}."
+    if after:
+        return (f"To try the tool, open \"Settings\" and choose a later first day, for example "
+                f"{fmt_day(min(after[0], latest_start))}.")
+    nxt = next_season_day(latest_start + pd.Timedelta(days=n_days), meta)
+    return (f"The next spray season the models know starts on {fmt_day(nxt)}. Come back a few days before it."
+            if nxt is not None else "None of the days the app can check lies in a spray season the models know.")
 
 
 def rainy_spray_days(rain_on_day, table: pd.DataFrame | None = None) -> list[bool]:
@@ -269,17 +327,25 @@ def day_statuses(table: pd.DataFrame, limit_gha: float, in_season=None, rain_on_
     return out
 
 
+def window_text(horizon: int) -> str:
+    """The days the loss is added up over: 'the spray day and the 7 days after it'."""
+    return f"the spray day and the {horizon} day{'s' if horizon != 1 else ''} after it"
+
+
 def farmer_answer(table: pd.DataFrame, statuses, horizon: int, today=None, rain_on_day=None) -> dict:
     """The farmer view's answer: {"kind": "ok" | "wait" | "caution" | "avoid" | "none", "text": two or three sentences}.
 
+    The loss of a spray day is added up over the spray day and the `horizon` days after it (`compare_spray_days`).
     Among the OK days the earliest is named first, because a forecast for the next days is more
     reliable than one for next week; the day with the lowest predicted loss is added if it is another.
-    "wait": there is an OK day, but it is not the first day checked.
+    "wait": there is an OK day, but it is not the first day checked; the answer says why the earlier days are
+    not good (rain on the spray day, outside the season, a day near or above the high-loss limit).
     `today`: if given, that day is called "today" and the next one "tomorrow".
     `rain_on_day`: rain in mm on each spray day; a day with RAIN_DAY_MM or more is never named as a day to spray.
     """
     t = table.assign(status=list(statuses), rainy=rainy_spray_days(rain_on_day, table)).sort_values("spray_date")
     today = None if today is None else pd.Timestamp(today).date()
+    window = window_text(horizon)
 
     def name(d) -> str:
         day = pd.Timestamp(d).date()
@@ -293,11 +359,45 @@ def farmer_answer(table: pd.DataFrame, statuses, horizon: int, today=None, rain_
         text = name(d)
         return text if text.startswith(("today", "tomorrow")) else f"on {text}"
 
+    def short(d) -> str:                   # "today", "tomorrow" or "Thu 3 Dec"
+        day = pd.Timestamp(d)
+        if today is not None and day.date() == today:
+            return "today"
+        if today is not None and (day.date() - today).days == 1:
+            return "tomorrow"
+        return f"{day:%a} {day.day} {day:%b}"
+
+    def days_text(ds) -> str:              # "today", "Fri 6 Mar and Sat 7 Mar", "Fri 30 Jan to Wed 4 Feb"
+        ds = sorted(pd.Timestamp(d) for d in ds)
+        if len(ds) > 2 and all((b - a).days == 1 for a, b in zip(ds, ds[1:])):
+            return f"{short(ds[0])} to {short(ds[-1])}"
+        names = [short(d) for d in ds]
+        return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+
     def loss(row) -> str:
         if row.predicted_loss_gha < 0.001:           # the table is rounded to 0.001 g/ha: this is not "exactly nothing"
             return "practically none (less than 0.001 g/ha)"
         share = "less than 0.001%" if row.loss_pct_of_dose == 0 else fmt_pct_small(row.loss_pct_of_dose)
         return f"{fmt_gha(row.predicted_loss_gha)} ({share} of the dose)"
+
+    def why_not_earlier(earlier: pd.DataFrame) -> str:
+        reasons = []
+        wet = earlier[earlier["rainy"]]
+        if len(wet):
+            reasons.append(f"it rains {RAIN_DAY_MM:g} mm or more on the spray day ({days_text(wet['spray_date'])})")
+        out = earlier[earlier["status"] == "Outside season"]
+        if len(out):
+            reasons.append(f"outside the spray season the models know ({days_text(out['spray_date'])})")
+        near = earlier[earlier["status"].isin(["Avoid", "Caution"]) & ~(earlier["rainy"] & (earlier["status"] == "Avoid")
+                                                                         & (earlier["high_loss_days"] < 1))]
+        if len(near):
+            reasons.append(f"a day near or above the high-loss limit follows ({days_text(near['spray_date'])})")
+        nof = earlier[earlier["status"] == "No forecast"]
+        if len(nof):
+            reasons.append(f"the forecast is too short ({days_text(nof['spray_date'])})")
+        if not reasons:
+            return ""
+        return " Not earlier: " + "; ".join(reasons) + "."
 
     ok, caution, avoid = (t[t["status"] == s] for s in ("OK", "Caution", "Avoid"))
     n = int(t["status"].isin(["OK", "Caution", "Avoid"]).sum())
@@ -305,13 +405,13 @@ def farmer_answer(table: pd.DataFrame, statuses, horizon: int, today=None, rain_
         first, best = ok.iloc[0], ok.sort_values(["predicted_loss_gha", "spray_date"]).iloc[0]
         if first.spray_date == t.iloc[0].spray_date:
             kind = "ok"
-            text = (f"**You can spray {on(first.spray_date)}.** In the {horizon} days after it the expected loss is "
+            text = (f"**You can spray {on(first.spray_date)}.** On {window} the expected loss is "
                     f"{loss(first)}, and no day reaches the high-loss limit.")
         else:
             kind = "wait"
-            text = (f"**Wait: the first good day is {name(first.spray_date)}.** Spraying earlier is followed by a day "
-                    f"near or above the high-loss limit. If you spray {on(first.spray_date)}, the expected loss in the "
-                    f"{horizon} days after it is {loss(first)}.")
+            text = (f"**Wait: the first good day is {name(first.spray_date)}.**"
+                    f"{why_not_earlier(t[t['spray_date'] < first.spray_date])} If you spray {on(first.spray_date)}, "
+                    f"the expected loss on {window} is {loss(first)}.")
         if best.spray_date != first.spray_date and best.predicted_loss_gha < first.predicted_loss_gha:
             text += f" The lowest loss is expected if you spray {on(best.spray_date)}: {loss(best)}."
         return {"kind": kind, "text": text}
@@ -319,10 +419,10 @@ def farmer_answer(table: pd.DataFrame, statuses, horizon: int, today=None, rain_
         best = caution.sort_values(["predicted_loss_gha", "spray_date"]).iloc[0]
         return {"kind": "caution", "text": (
             f"**No clearly safe day among the {n} days checked.** The least risky is to spray {on(best.spray_date)}: "
-            f"expected loss {loss(best)} in the {horizon} days after it. One day comes close to the high-loss limit.")}
+            f"expected loss {loss(best)} on {window}. One day comes close to the high-loss limit.")}
     if len(avoid):
         wet = int(avoid["rainy"].sum())
-        why = (f"Each of the {n} days checked is followed by a high-loss day within {horizon} days"
+        why = (f"For each of the {n} days checked, a high-loss day comes on {window}"
                + (f", or it rains {RAIN_DAY_MM:g} mm or more on the day itself ({wet} of them)." if wet else "."))
         dry = avoid[~avoid["rainy"]].sort_values(["predicted_loss_gha", "spray_date"])
         if dry.empty:
@@ -503,7 +603,7 @@ def headline(ranked: pd.DataFrame, horizon: int) -> str:
     ties = int((r["predicted_loss_gha"] == best.predicted_loss_gha).sum()) - 1
     also = f" (and {ties} other day{'s' if ties > 1 else ''} with the same loss)" if ties else ""
     text = (f"Lowest predicted loss: spraying on **{fmt_day(best.spray_date)}**{also}: "
-            f"**{fmt_gha(best.predicted_loss_gha)}** in the following {horizon} days.")
+            f"**{fmt_gha(best.predicted_loss_gha)}** on {window_text(horizon)}.")
     if len(r) > 1:
         text += f" Highest: spraying on **{fmt_day(worst.spray_date)}**: **{fmt_gha(worst.predicted_loss_gha)}**."
     return text

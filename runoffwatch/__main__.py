@@ -135,7 +135,7 @@ def build_parser() -> argparse.ArgumentParser:
     wi.add_argument("--weather", help="CSV with date, rain_mm, temp_c[, pan_evap_mm]; omit for a made-up example")
     wi.add_argument("--first-day", help="first candidate spray day (YYYY-MM-DD); default: day 31 of the table")
     wi.add_argument("--candidates", type=int, default=7, help="number of consecutive candidate days")
-    wi.add_argument("--horizon", type=int, default=14, help="days after spraying to add up")
+    wi.add_argument("--horizon", type=int, default=14, help="days after the spray day to add up (the spray day counts too)")
     wi.add_argument("--models", default=None, help="model folder" + DS)
     wi.add_argument("--dose", type=float, default=2.4, help="dose in kg/ha (default: 2.4)")
 
@@ -341,7 +341,7 @@ def main(argv=None) -> int:
         ranked = table[table["rank"].notna()].sort_values("predicted_loss_gha")
         if len(ranked):
             best = ranked.iloc[0]
-            print(f"\nLowest predicted loss: spray on {best.spray_date} ({best.predicted_loss_gha} g/ha in {a.horizon} days).")
+            print(f"\nLowest predicted loss: spray on {best.spray_date} ({best.predicted_loss_gha} g/ha on the spray day and the {a.horizon} days after it).")
         for note in table.attrs["notes"]:
             print("NOTE:", note)
         print(f"Dose: {a.dose:g} kg/ha. Valid only for Flufenacet on winter cereals, and for spray dates and doses "

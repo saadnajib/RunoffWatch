@@ -106,13 +106,28 @@ def load_table(path: str | Path) -> tuple[pd.DataFrame, pd.Timestamp] | None:
         return None
 
 
-def parse_coordinates(text: str) -> tuple[float, float] | None:
-    """'47.90, 1.90' (latitude, longitude) -> (47.9, 1.9); None if the text is not two numbers in range."""
+EUROPE = {"lat": (34.0, 72.0), "lon": (-25.0, 45.0)}       # a rough box around Europe, for the "swapped?" note
+
+
+def in_europe(lat: float, lon: float) -> bool:
+    return EUROPE["lat"][0] <= lat <= EUROPE["lat"][1] and EUROPE["lon"][0] <= lon <= EUROPE["lon"][1]
+
+
+def parse_coordinates(text: str, notes: list | None = None) -> tuple[float, float] | None:
+    """'47.90, 1.90' (latitude, longitude) -> (47.9, 1.9); None if the text is not two numbers in range.
+
+    `notes`: a list to add a note to when the point lies outside Europe but would lie inside it with latitude
+    and longitude the other way round ('1.90, 47.90'). The numbers are still taken as given."""
     m = re.fullmatch(r"\s*(-?\d+(?:[.,]\d+)?)\s*[,;\s]\s*(-?\d+(?:[.,]\d+)?)\s*", str(text))
     if not m:
         return None
     lat, lon = (float(g.replace(",", ".")) for g in m.groups())
-    return (lat, lon) if -90 <= lat <= 90 and -180 <= lon <= 180 else None
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        return None
+    if notes is not None and not in_europe(lat, lon) and in_europe(lon, lat):
+        notes.append(f"Latitude {lat:.2f}, longitude {lon:.2f} lies outside Europe: latitude and longitude swapped? "
+                     f"Type the latitude first, for example {lon:.2f}, {lat:.2f}.")
+    return lat, lon
 
 
 def place_label(place: dict) -> str:
@@ -121,25 +136,41 @@ def place_label(place: dict) -> str:
     return ", ".join(dict.fromkeys(str(p) for p in parts if p))
 
 
-def find_place(name: str, count: int = 5, timeout: float = 15) -> list[dict]:
-    """Places with this name, best match first: [{"label", "latitude", "longitude", "country_code"}, ...].
+def distinct_labels(places: list[dict]) -> list[str]:
+    """The labels of `find_place` results, made different where two are equal: first with the district
+    (`admin2`, if the place search gave one), then with the coordinates rounded to two decimals."""
+    labels = [str(p.get("label", "")) for p in places]
+    twice = lambda xs: {x for x in xs if xs.count(x) > 1}
+    same = twice(labels)
+    labels = [f"{x} ({p['admin2']})" if x in same and p.get("admin2") else x for x, p in zip(labels, places)]
+    same = twice(labels)
+    return [f"{x} ({p['latitude']:.2f}, {p['longitude']:.2f})" if x in same else x for x, p in zip(labels, places)]
 
-    Two numbers ('47.90, 1.90') are taken as latitude and longitude, without asking the service.
+
+def find_place(name: str, count: int = 5, timeout: float = 15) -> list[dict]:
+    """Places with this name, best match first: [{"label", "latitude", "longitude", "country_code"}, ...],
+    with "admin2" (the district) when the place search gives one.
+
+    Two numbers ('47.90, 1.90') are taken as latitude and longitude, without asking the service; when they
+    look swapped, the place also has "notes" (a list of texts for the user).
     An empty list means the service knows no place of that name.
     """
     name = str(name).strip()
     if not name:
         return []
-    coords = parse_coordinates(name)
+    notes = []
+    coords = parse_coordinates(name, notes)
     if coords is not None:
-        return [{"label": f"{coords[0]:.2f}, {coords[1]:.2f}", "latitude": coords[0], "longitude": coords[1],
-                 "country_code": None}]
+        place = {"label": f"{coords[0]:.2f}, {coords[1]:.2f}", "latitude": coords[0], "longitude": coords[1],
+                 "country_code": None}
+        return [{**place, "notes": notes} if notes else place]
     data = _get(PLACE_URL, {"name": name, "count": count, "language": "en", "format": "json"}, timeout)
     out = []
     for p in data.get("results") or []:
         try:
-            out.append({"label": place_label(p), "latitude": float(p["latitude"]), "longitude": float(p["longitude"]),
-                        "country_code": p.get("country_code")})
+            place = {"label": place_label(p), "latitude": float(p["latitude"]), "longitude": float(p["longitude"]),
+                     "country_code": p.get("country_code")}
+            out.append({**place, "admin2": str(p["admin2"])} if p.get("admin2") else place)
         except (KeyError, TypeError, ValueError):
             continue
     return out

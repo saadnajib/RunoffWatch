@@ -218,3 +218,36 @@ def test_a_fetched_table_can_be_kept_and_read_again(tmp_path):
     assert wx.load_table(file) is None
     file.write_text('{"fetched": "2026-04-04", "today": "2027-01-01", "dates": ["2026-03-01"], "rain_mm": [1], "temp_c": [2]}')
     assert wx.load_table(file) is None                                         # today is not in the table
+
+
+def test_swapped_coordinates_get_a_note():
+    notes = []
+    assert wx.parse_coordinates("1.90, 47.90", notes) == (1.9, 47.9)           # taken as given ...
+    assert len(notes) == 1 and "latitude and longitude swapped?" in notes[0] and "47.90, 1.90" in notes[0]
+    for text in ("47.90, 1.90", "-33.5, 151", "40.7, -74.0"):                  # in Europe, or not inside it either way
+        notes = []
+        wx.parse_coordinates(text, notes)
+        assert notes == [], text
+    place = wx.find_place("1.90, 47.90")[0]
+    assert place["latitude"] == 1.9 and "swapped?" in place["notes"][0]
+
+
+def test_distinct_labels_for_places_with_the_same_name():
+    a = {"label": "Saint-Martin, Occitanie, France", "latitude": 43.1, "longitude": 0.3}
+    b = {"label": "Saint-Martin, Occitanie, France", "latitude": 44.6, "longitude": 3.9}
+    c = {"label": "Saint-Martin, Grand Est, France", "latitude": 48.5, "longitude": 7.0}
+    assert wx.distinct_labels([a, b, c]) == ["Saint-Martin, Occitanie, France (43.10, 0.30)",
+                                             "Saint-Martin, Occitanie, France (44.60, 3.90)", c["label"]]
+    assert wx.distinct_labels([{**a, "admin2": "Gers"}, {**b, "admin2": "Lozère"}, c]) == [
+        "Saint-Martin, Occitanie, France (Gers)", "Saint-Martin, Occitanie, France (Lozère)", c["label"]]
+    same = wx.distinct_labels([{**a, "admin2": "Gers"}, {**b, "admin2": "Gers"}])          # the district does not help
+    assert len(set(same)) == 2 and same[0].endswith("(Gers) (43.10, 0.30)")
+    assert wx.distinct_labels([c]) == [c["label"]]
+
+
+def test_place_search_keeps_the_district(monkeypatch):
+    reply = {"results": [{"name": "Saint-Martin", "admin1": "Occitanie", "admin2": "Gers", "country": "France",
+                          "latitude": 43.1, "longitude": 0.3, "country_code": "FR"}]}
+    monkeypatch.setattr(wx, "_get", lambda url, params, timeout: reply)
+    assert wx.find_place("Saint-Martin") == [{"label": "Saint-Martin, Occitanie, France", "latitude": 43.1,
+                                             "longitude": 0.3, "country_code": "FR", "admin2": "Gers"}]
