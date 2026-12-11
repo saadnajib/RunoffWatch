@@ -1547,10 +1547,27 @@ It writes `docs/results/varied/hurdle_check.json` and
 `hurdle_check_by_year.csv` and prints a short table. Refused for
 `dosecheck`.
 
-**Results pending until run on the project PC.** Whatever the result, the
-frozen models in `models/` and `models/varied/` stay unchanged: this command
-saves no model. If the hurdle wins, that is a reason to consider it for a
-next model version, which would need its own new year-by-year test.
+**Result (run on the project PC, 11 Dec 2026): no clear gain.**
+
+| Pooled over the 9 held-out years | Current | Hurdle (p x mu) | Hurdle (hard) |
+|---|---|---|---|
+| Daily R² | 0.9857 | 0.9809 | 0.9808 |
+| RMSE (mm) | 0.172 | 0.200 | 0.200 |
+| R² of run totals | 0.9986 | 0.9983 | 0.9983 |
+| No-runoff days given > 0.01 mm | 1.3 % | 0.8 % | 0.3 % |
+| Runoff days: R² | 0.983 | 0.977 | 0.977 |
+| Runoff days: median relative error | 0.114 | 0.099 | 0.100 |
+| Training time, nine folds | 16.6 min | 36.9 min | (same) |
+
+The hurdle was worse in 4 of 9 years (1992, 1993, 1997, 1998; 1998 most:
+0.968 vs 0.988) and better in 5, by at most 0.003. So it is a little better on
+the small days and on the zero days, and worse on the storms, which decide
+the loss. The retrained current model gave the same per-year runoff R² as
+`cv_by_year.csv` to four decimals, so the comparison is fair. The hard
+version was only reported, not used for the verdict (choosing it after
+seeing the test years would be cherry-picking); it scored the same anyway.
+The current model stays; the frozen models in `models/` and `models/varied/`
+are unchanged. Full run on the PC: 58 min.
 
 **Time and memory.** Measured on made-up tables with the proportions of the
 varied table (one run in three is a water row, about 1,240 rain days per run)
