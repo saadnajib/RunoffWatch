@@ -36,6 +36,8 @@ Commands (run in this order):
   spraycheck how often is the app's spray-day verdict (OK / Caution / Avoid) wrong? scored against PRZM's own
              verdict on past sprayings -> <results>/spray_verdict_check.json and .csv (trains nothing)
   labelcheck Task 1 on runs labelled by another group: our verdict vs theirs -> <results>/labelled_runs_check.*
+  hurdle     a test only: the current runoff model vs a hurdle (two-part) model, retrained in every fold of
+             `train --cv` -> <results>/hurdle_check.json and hurdle_check_by_year.csv (saves no model)
 """
 
 import argparse
@@ -62,8 +64,9 @@ DATASET_ARGS = {
     "check": {"features": "features", "models": "models", "results": "results"},
     "calendar": {"features": "features", "results": "results"},
     "spraycheck": {"features": "features", "models": "models", "results": "results", "interim": "features_from"},
+    "hurdle": {"features": "features", "results": "results"},
 }
-TEST_ONLY_REFUSED = ("train", "lstm", "design", "france", "calendar")     # commands a test-only data set must never run
+TEST_ONLY_REFUSED = ("train", "lstm", "design", "france", "calendar", "hurdle")     # commands a test-only data set must never run
 DS = " (default: from --dataset)"
 
 
@@ -87,6 +90,14 @@ def positive_float(text: str) -> float:
         raise argparse.ArgumentTypeError(f"'{text}' is not a number") from None
     if not (v > 0 and v != float("inf")):
         raise argparse.ArgumentTypeError(f"must be a number above 0, not {text}")
+    return v
+
+
+def share(text: str) -> float:
+    """A share above 0 and at most 1, for example 0.2."""
+    v = positive_float(text)
+    if v > 1:
+        raise argparse.ArgumentTypeError(f"must be a share between 0 and 1 (for example 0.2), not {text}")
     return v
 
 
@@ -243,6 +254,17 @@ def build_parser() -> argparse.ArgumentParser:
     lc = sub.add_parser("labelcheck", help="Task 1 on runs someone else labelled: compare our verdict with their labels")
     lc.add_argument("folder", help="folder with laeufe_uebersicht.csv and ergebnisse/<Nr>_<substance>/<variant>/")
     lc.add_argument("--results", default="docs/results", help="where the two result files go (default: %(default)s)")
+
+    hu = sub.add_parser("hurdle", help="test a hurdle (two-part) runoff model against the current one (saves no model)")
+    hu.add_argument("--features", default=None, help="feature table" + DS)
+    hu.add_argument("--results", default=None, help="where the two result files go" + DS)
+    hu.add_argument("--years", type=int, nargs="+", default=None, metavar="YEAR",
+                    help="only these held-out years, for a quick trial (default: all, as in `train --cv`)")
+    hu.add_argument("--sample", type=share, default=None,
+                    help="use only this share of the fields, for a quick trial, for example 0.2 (default: all)")
+    hu.add_argument("--rounds", type=positive_int, default=1500, help="most trees per model (default: %(default)s)")
+    hu.add_argument("--threshold", type=positive_float, default=None,
+                    help="a day has runoff above this many mm (default: 0.01)")
 
     r = sub.add_parser("run", help="analyse one run folder")
     r.add_argument("folder")
@@ -530,6 +552,16 @@ def _run(a: argparse.Namespace) -> int:
             print(f"  {d['run_id']}: theirs {d['their_class']}, ours {d['our_verdict']} - {d['reason']}")
         print("skipped: " + "; ".join(m["sub_checks_skipped"]))
         print(f"details: {Path(a.results) / OUT_JSON}, {Path(a.results) / OUT_CSV}")
+    elif a.cmd == "hurdle":
+        from .hurdle import OUT_CSV, OUT_JSON, THRESHOLD_MM, hurdle_cv, summary_lines
+        if not Path(a.features).is_file():
+            raise SystemExit(f"runoffwatch hurdle: not found: {a.features}. This is the feature table: build it with "
+                             f"`python -m runoffwatch --dataset {a.dataset} inventory`, then `qc`, `audit` and "
+                             "`features` (same --dataset).")
+        m = hurdle_cv(a.features, a.results, years=a.years, sample=a.sample, rounds=a.rounds,
+                      threshold_mm=THRESHOLD_MM if a.threshold is None else a.threshold, progress=lambda s: print(s, flush=True))
+        print("\n" + "\n".join(summary_lines(m)))
+        print(f"details: {Path(a.results) / OUT_JSON}, {Path(a.results) / OUT_CSV} ({m['total_minutes']:.1f} min)")
     elif a.cmd == "run":
         from .report import analyze_run
         analyze_run(a.folder, a.out)

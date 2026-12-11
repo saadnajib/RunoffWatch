@@ -243,7 +243,7 @@ def test_dosecheck_never_writes_where_training_data_or_other_results_live():
     assert d["rerun"]["seed"] != 1                                                      # other spray dates than in training
 
 
-@pytest.mark.parametrize("cmd", ["train", "lstm", "design", "france", "calendar"])
+@pytest.mark.parametrize("cmd", ["train", "lstm", "design", "france", "calendar", "hurdle"])
 def test_dosecheck_refuses_everything_that_trains_or_reuses_it(cmd):
     with pytest.raises(SystemExit, match="only for testing the frozen models"):
         parse_args(["--dataset", "dosecheck", cmd])

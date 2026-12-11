@@ -424,6 +424,33 @@ def train_all(features_path: str | Path = "data/processed/features.parquet", mod
 # --------------------------------------------------------------------------- #
 # Leave-one-year-out evaluation
 # --------------------------------------------------------------------------- #
+def cv_keys(met_hash, dates) -> tuple[np.ndarray, np.ndarray]:
+    """Per row: the weather-file group ('train' / 'val' / 'test') and the application year."""
+    from .quality import app_year
+
+    return split_by_weather(pd.Series(met_hash)).to_numpy(), app_year(pd.DatetimeIndex(dates))
+
+
+def cv_years(year: np.ndarray, clean: np.ndarray) -> list[int]:
+    """The years held out one at a time: every application year with at least 2 % of the trusted rows."""
+    with_data = pd.Series(year[clean]).value_counts()
+    return sorted(int(y) for y in with_data.index[with_data >= 0.02 * with_data.sum()])
+
+
+def cv_folds(files: np.ndarray, year: np.ndarray, years: list[int]):
+    """The folds of the leave-one-year-out test, one per year in `years`: (year, is_tr, is_va, is_te).
+
+    Train on the training weather files in all other years; the year after the held-out one (the
+    first year after the last) decides when to stop, on every weather file except the test files;
+    test on the test weather files of the held-out year. `yearly_cv` and `hurdle.hurdle_cv` both
+    use this, so their folds cannot drift apart.
+    """
+    for y in years:
+        stop_year = years[(years.index(y) + 1) % len(years)]
+        yield (y, (files == "train") & (year != y) & (year != stop_year), (files != "test") & (year == stop_year),
+               (files == "test") & (year == y))
+
+
 def yearly_cv(features_path: str | Path = "data/processed/features.parquet",
               results: str | Path = "docs/results", figures: str | Path = "docs/figures",
               rounds: int = 1500) -> dict:
@@ -434,20 +461,13 @@ def yearly_cv(features_path: str | Path = "data/processed/features.parquet",
     Scores differ a lot between years because a year holds only a handful of storms, so
     the honest summary is the pooled score over all held-out years plus the range.
     """
-    from .quality import app_year
-
     t = load_features(features_path)
-    files = split_by_weather(t["met_hash"]).to_numpy()
+    files, year = cv_keys(t["met_hash"], t["date"])
     clean, wet = t["pest_clean"].to_numpy(dtype=bool), (t["runoff_mm"] > 0).to_numpy()
-    year = app_year(pd.DatetimeIndex(t["date"]))
-    with_data = pd.Series(year[t["pest_clean"].to_numpy()]).value_counts()
-    years = sorted(int(y) for y in with_data.index[with_data >= 0.02 * with_data.sum()])
+    years = cv_years(year, t["pest_clean"].to_numpy())
     rows, pooled = [], []
-    for y in years:
-        stop_year = years[(years.index(y) + 1) % len(years)]
-        is_tr = (files == "train") & (year != y) & (year != stop_year)
-        is_va = (files != "test") & (year == stop_year)
-        te = t[(files == "test") & (year == y)].copy()
+    for y, is_tr, is_va, is_te in cv_folds(files, year, years):
+        te = t[is_te].copy()
         runoff, conc, clf = _fit_models(t, is_tr, is_va, rounds)
         ctr = t.loc[is_tr & clean & wet, [c for c in ("runoff_mm", "days_since_app", "loss_gha", "app_rate_kgha") if c in t.columns]]
         a, k = fit_decay_baseline(ctr["runoff_mm"].to_numpy(), ctr["days_since_app"].to_numpy(),
