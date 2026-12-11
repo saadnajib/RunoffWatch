@@ -232,8 +232,11 @@ def qc_all(runs: list[Path], out_csv: str | Path, daily_dir: str | Path | None =
 
     ok = out[out["read_ok"]]
     if ok.empty:
+        errors = out["error"].dropna() if "error" in out else pd.Series(dtype=str)
+        top = f" Most common error: {errors.value_counts().index[0]}" if len(errors) else ""
         raise ValueError(
-            f"none of the {len(out)} runs could be read (see {out_csv}). If these are the folders made by "
+            f"none of the {len(out)} runs could be read (see {out_csv}).{top}. Check that the `runoffwatch` "
+            "environment is active (not `base`). If these are the folders made by "
             "`rerun --variants`, their weather files are probably missing: run `python -m runoffwatch add-weather` "
             "first, then `qc` again.")
     log.info("qc: %d runs read, %d failed to read, %d unstable (%.1f%%), %d with log errors",

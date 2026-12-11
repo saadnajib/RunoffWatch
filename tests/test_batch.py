@@ -146,7 +146,7 @@ def test_qc_all_says_what_to_do_when_no_run_can_be_read(tmp_path):
         r = tmp_path / "runs" / f"run_{i}"; r.mkdir(parents=True)
         (r / "x.ZTS").write_text("nothing useful\n")
         runs.append(r)
-    with pytest.raises(ValueError, match="add-weather"):
+    with pytest.raises(ValueError, match=r"Most common error: .*runoffwatch. environment.*add-weather"):
         batch.qc_all(runs, tmp_path / "interim" / "runs_qc.csv", None, workers=1)
     assert (tmp_path / "interim" / "runs_qc.csv").exists()
 
