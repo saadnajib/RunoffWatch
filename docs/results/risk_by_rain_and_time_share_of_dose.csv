@@ -29,12 +29,12 @@ limit_pct,sprayed,since_spraying,rain_today_mm,rain_days,high_loss_days,chance_p
 0.01,all,weeks 9-16,20-30,27693,11803,42.621
 0.01,all,weeks 9-16,30-50,7976,5680,71.214
 0.01,all,weeks 9-16,50+,434,299,68.894
-0.01,all,later,1-5,3261134,0,0.0
-0.01,all,later,5-10,1045359,0,0.0
-0.01,all,later,10-20,539266,90,0.017
-0.01,all,later,20-30,109098,1562,1.432
-0.01,all,later,30-50,31219,876,2.806
-0.01,all,later,50+,5409,584,10.797
+0.01,all,after 16 weeks,1-5,3261134,0,0.0
+0.01,all,after 16 weeks,5-10,1045359,0,0.0
+0.01,all,after 16 weeks,10-20,539266,90,0.017
+0.01,all,after 16 weeks,20-30,109098,1562,1.432
+0.01,all,after 16 weeks,30-50,31219,876,2.806
+0.01,all,after 16 weeks,50+,5409,584,10.797
 0.01,spring (Feb-Apr),week 1,1-5,89779,1,0.001
 0.01,spring (Feb-Apr),week 1,5-10,28895,0,0.0
 0.01,spring (Feb-Apr),week 1,10-20,12140,4772,39.308
@@ -65,12 +65,12 @@ limit_pct,sprayed,since_spraying,rain_today_mm,rain_days,high_loss_days,chance_p
 0.01,spring (Feb-Apr),weeks 9-16,20-30,27693,11803,42.621
 0.01,spring (Feb-Apr),weeks 9-16,30-50,7976,5680,71.214
 0.01,spring (Feb-Apr),weeks 9-16,50+,434,299,68.894
-0.01,spring (Feb-Apr),later,1-5,3261134,0,0.0
-0.01,spring (Feb-Apr),later,5-10,1045359,0,0.0
-0.01,spring (Feb-Apr),later,10-20,539266,90,0.017
-0.01,spring (Feb-Apr),later,20-30,109098,1562,1.432
-0.01,spring (Feb-Apr),later,30-50,31219,876,2.806
-0.01,spring (Feb-Apr),later,50+,5409,584,10.797
+0.01,spring (Feb-Apr),after 16 weeks,1-5,3261134,0,0.0
+0.01,spring (Feb-Apr),after 16 weeks,5-10,1045359,0,0.0
+0.01,spring (Feb-Apr),after 16 weeks,10-20,539266,90,0.017
+0.01,spring (Feb-Apr),after 16 weeks,20-30,109098,1562,1.432
+0.01,spring (Feb-Apr),after 16 weeks,30-50,31219,876,2.806
+0.01,spring (Feb-Apr),after 16 weeks,50+,5409,584,10.797
 0.02,all,week 1,1-5,89779,0,0.0
 0.02,all,week 1,5-10,28895,0,0.0
 0.02,all,week 1,10-20,12140,3317,27.323
@@ -101,12 +101,12 @@ limit_pct,sprayed,since_spraying,rain_today_mm,rain_days,high_loss_days,chance_p
 0.02,all,weeks 9-16,20-30,27693,7519,27.151
 0.02,all,weeks 9-16,30-50,7976,4675,58.613
 0.02,all,weeks 9-16,50+,434,273,62.903
-0.02,all,later,1-5,3261134,0,0.0
-0.02,all,later,5-10,1045359,0,0.0
-0.02,all,later,10-20,539266,0,0.0
-0.02,all,later,20-30,109098,313,0.287
-0.02,all,later,30-50,31219,282,0.903
-0.02,all,later,50+,5409,465,8.597
+0.02,all,after 16 weeks,1-5,3261134,0,0.0
+0.02,all,after 16 weeks,5-10,1045359,0,0.0
+0.02,all,after 16 weeks,10-20,539266,0,0.0
+0.02,all,after 16 weeks,20-30,109098,313,0.287
+0.02,all,after 16 weeks,30-50,31219,282,0.903
+0.02,all,after 16 weeks,50+,5409,465,8.597
 0.02,spring (Feb-Apr),week 1,1-5,89779,0,0.0
 0.02,spring (Feb-Apr),week 1,5-10,28895,0,0.0
 0.02,spring (Feb-Apr),week 1,10-20,12140,3317,27.323
@@ -137,12 +137,12 @@ limit_pct,sprayed,since_spraying,rain_today_mm,rain_days,high_loss_days,chance_p
 0.02,spring (Feb-Apr),weeks 9-16,20-30,27693,7519,27.151
 0.02,spring (Feb-Apr),weeks 9-16,30-50,7976,4675,58.613
 0.02,spring (Feb-Apr),weeks 9-16,50+,434,273,62.903
-0.02,spring (Feb-Apr),later,1-5,3261134,0,0.0
-0.02,spring (Feb-Apr),later,5-10,1045359,0,0.0
-0.02,spring (Feb-Apr),later,10-20,539266,0,0.0
-0.02,spring (Feb-Apr),later,20-30,109098,313,0.287
-0.02,spring (Feb-Apr),later,30-50,31219,282,0.903
-0.02,spring (Feb-Apr),later,50+,5409,465,8.597
+0.02,spring (Feb-Apr),after 16 weeks,1-5,3261134,0,0.0
+0.02,spring (Feb-Apr),after 16 weeks,5-10,1045359,0,0.0
+0.02,spring (Feb-Apr),after 16 weeks,10-20,539266,0,0.0
+0.02,spring (Feb-Apr),after 16 weeks,20-30,109098,313,0.287
+0.02,spring (Feb-Apr),after 16 weeks,30-50,31219,282,0.903
+0.02,spring (Feb-Apr),after 16 weeks,50+,5409,465,8.597
 0.05,all,week 1,1-5,89779,0,0.0
 0.05,all,week 1,5-10,28895,0,0.0
 0.05,all,week 1,10-20,12140,1411,11.623
@@ -173,12 +173,12 @@ limit_pct,sprayed,since_spraying,rain_today_mm,rain_days,high_loss_days,chance_p
 0.05,all,weeks 9-16,20-30,27693,2372,8.565
 0.05,all,weeks 9-16,30-50,7976,2796,35.055
 0.05,all,weeks 9-16,50+,434,234,53.917
-0.05,all,later,1-5,3261134,0,0.0
-0.05,all,later,5-10,1045359,0,0.0
-0.05,all,later,10-20,539266,0,0.0
-0.05,all,later,20-30,109098,0,0.0
-0.05,all,later,30-50,31219,13,0.042
-0.05,all,later,50+,5409,270,4.992
+0.05,all,after 16 weeks,1-5,3261134,0,0.0
+0.05,all,after 16 weeks,5-10,1045359,0,0.0
+0.05,all,after 16 weeks,10-20,539266,0,0.0
+0.05,all,after 16 weeks,20-30,109098,0,0.0
+0.05,all,after 16 weeks,30-50,31219,13,0.042
+0.05,all,after 16 weeks,50+,5409,270,4.992
 0.05,spring (Feb-Apr),week 1,1-5,89779,0,0.0
 0.05,spring (Feb-Apr),week 1,5-10,28895,0,0.0
 0.05,spring (Feb-Apr),week 1,10-20,12140,1411,11.623
@@ -209,12 +209,12 @@ limit_pct,sprayed,since_spraying,rain_today_mm,rain_days,high_loss_days,chance_p
 0.05,spring (Feb-Apr),weeks 9-16,20-30,27693,2372,8.565
 0.05,spring (Feb-Apr),weeks 9-16,30-50,7976,2796,35.055
 0.05,spring (Feb-Apr),weeks 9-16,50+,434,234,53.917
-0.05,spring (Feb-Apr),later,1-5,3261134,0,0.0
-0.05,spring (Feb-Apr),later,5-10,1045359,0,0.0
-0.05,spring (Feb-Apr),later,10-20,539266,0,0.0
-0.05,spring (Feb-Apr),later,20-30,109098,0,0.0
-0.05,spring (Feb-Apr),later,30-50,31219,13,0.042
-0.05,spring (Feb-Apr),later,50+,5409,270,4.992
+0.05,spring (Feb-Apr),after 16 weeks,1-5,3261134,0,0.0
+0.05,spring (Feb-Apr),after 16 weeks,5-10,1045359,0,0.0
+0.05,spring (Feb-Apr),after 16 weeks,10-20,539266,0,0.0
+0.05,spring (Feb-Apr),after 16 weeks,20-30,109098,0,0.0
+0.05,spring (Feb-Apr),after 16 weeks,30-50,31219,13,0.042
+0.05,spring (Feb-Apr),after 16 weeks,50+,5409,270,4.992
 0.1,all,week 1,1-5,89779,0,0.0
 0.1,all,week 1,5-10,28895,0,0.0
 0.1,all,week 1,10-20,12140,501,4.127
@@ -245,12 +245,12 @@ limit_pct,sprayed,since_spraying,rain_today_mm,rain_days,high_loss_days,chance_p
 0.1,all,weeks 9-16,20-30,27693,253,0.914
 0.1,all,weeks 9-16,30-50,7976,1304,16.349
 0.1,all,weeks 9-16,50+,434,185,42.627
-0.1,all,later,1-5,3261134,0,0.0
-0.1,all,later,5-10,1045359,0,0.0
-0.1,all,later,10-20,539266,0,0.0
-0.1,all,later,20-30,109098,0,0.0
-0.1,all,later,30-50,31219,0,0.0
-0.1,all,later,50+,5409,14,0.259
+0.1,all,after 16 weeks,1-5,3261134,0,0.0
+0.1,all,after 16 weeks,5-10,1045359,0,0.0
+0.1,all,after 16 weeks,10-20,539266,0,0.0
+0.1,all,after 16 weeks,20-30,109098,0,0.0
+0.1,all,after 16 weeks,30-50,31219,0,0.0
+0.1,all,after 16 weeks,50+,5409,14,0.259
 0.1,spring (Feb-Apr),week 1,1-5,89779,0,0.0
 0.1,spring (Feb-Apr),week 1,5-10,28895,0,0.0
 0.1,spring (Feb-Apr),week 1,10-20,12140,501,4.127
@@ -281,12 +281,12 @@ limit_pct,sprayed,since_spraying,rain_today_mm,rain_days,high_loss_days,chance_p
 0.1,spring (Feb-Apr),weeks 9-16,20-30,27693,253,0.914
 0.1,spring (Feb-Apr),weeks 9-16,30-50,7976,1304,16.349
 0.1,spring (Feb-Apr),weeks 9-16,50+,434,185,42.627
-0.1,spring (Feb-Apr),later,1-5,3261134,0,0.0
-0.1,spring (Feb-Apr),later,5-10,1045359,0,0.0
-0.1,spring (Feb-Apr),later,10-20,539266,0,0.0
-0.1,spring (Feb-Apr),later,20-30,109098,0,0.0
-0.1,spring (Feb-Apr),later,30-50,31219,0,0.0
-0.1,spring (Feb-Apr),later,50+,5409,14,0.259
+0.1,spring (Feb-Apr),after 16 weeks,1-5,3261134,0,0.0
+0.1,spring (Feb-Apr),after 16 weeks,5-10,1045359,0,0.0
+0.1,spring (Feb-Apr),after 16 weeks,10-20,539266,0,0.0
+0.1,spring (Feb-Apr),after 16 weeks,20-30,109098,0,0.0
+0.1,spring (Feb-Apr),after 16 weeks,30-50,31219,0,0.0
+0.1,spring (Feb-Apr),after 16 weeks,50+,5409,14,0.259
 0.2,all,week 1,1-5,89779,0,0.0
 0.2,all,week 1,5-10,28895,0,0.0
 0.2,all,week 1,10-20,12140,18,0.148
@@ -317,12 +317,12 @@ limit_pct,sprayed,since_spraying,rain_today_mm,rain_days,high_loss_days,chance_p
 0.2,all,weeks 9-16,20-30,27693,0,0.0
 0.2,all,weeks 9-16,30-50,7976,106,1.329
 0.2,all,weeks 9-16,50+,434,87,20.046
-0.2,all,later,1-5,3261134,0,0.0
-0.2,all,later,5-10,1045359,0,0.0
-0.2,all,later,10-20,539266,0,0.0
-0.2,all,later,20-30,109098,0,0.0
-0.2,all,later,30-50,31219,0,0.0
-0.2,all,later,50+,5409,0,0.0
+0.2,all,after 16 weeks,1-5,3261134,0,0.0
+0.2,all,after 16 weeks,5-10,1045359,0,0.0
+0.2,all,after 16 weeks,10-20,539266,0,0.0
+0.2,all,after 16 weeks,20-30,109098,0,0.0
+0.2,all,after 16 weeks,30-50,31219,0,0.0
+0.2,all,after 16 weeks,50+,5409,0,0.0
 0.2,spring (Feb-Apr),week 1,1-5,89779,0,0.0
 0.2,spring (Feb-Apr),week 1,5-10,28895,0,0.0
 0.2,spring (Feb-Apr),week 1,10-20,12140,18,0.148
@@ -353,12 +353,12 @@ limit_pct,sprayed,since_spraying,rain_today_mm,rain_days,high_loss_days,chance_p
 0.2,spring (Feb-Apr),weeks 9-16,20-30,27693,0,0.0
 0.2,spring (Feb-Apr),weeks 9-16,30-50,7976,106,1.329
 0.2,spring (Feb-Apr),weeks 9-16,50+,434,87,20.046
-0.2,spring (Feb-Apr),later,1-5,3261134,0,0.0
-0.2,spring (Feb-Apr),later,5-10,1045359,0,0.0
-0.2,spring (Feb-Apr),later,10-20,539266,0,0.0
-0.2,spring (Feb-Apr),later,20-30,109098,0,0.0
-0.2,spring (Feb-Apr),later,30-50,31219,0,0.0
-0.2,spring (Feb-Apr),later,50+,5409,0,0.0
+0.2,spring (Feb-Apr),after 16 weeks,1-5,3261134,0,0.0
+0.2,spring (Feb-Apr),after 16 weeks,5-10,1045359,0,0.0
+0.2,spring (Feb-Apr),after 16 weeks,10-20,539266,0,0.0
+0.2,spring (Feb-Apr),after 16 weeks,20-30,109098,0,0.0
+0.2,spring (Feb-Apr),after 16 weeks,30-50,31219,0,0.0
+0.2,spring (Feb-Apr),after 16 weeks,50+,5409,0,0.0
 0.5,all,week 1,1-5,89779,0,0.0
 0.5,all,week 1,5-10,28895,0,0.0
 0.5,all,week 1,10-20,12140,0,0.0
@@ -389,12 +389,12 @@ limit_pct,sprayed,since_spraying,rain_today_mm,rain_days,high_loss_days,chance_p
 0.5,all,weeks 9-16,20-30,27693,0,0.0
 0.5,all,weeks 9-16,30-50,7976,0,0.0
 0.5,all,weeks 9-16,50+,434,5,1.152
-0.5,all,later,1-5,3261134,0,0.0
-0.5,all,later,5-10,1045359,0,0.0
-0.5,all,later,10-20,539266,0,0.0
-0.5,all,later,20-30,109098,0,0.0
-0.5,all,later,30-50,31219,0,0.0
-0.5,all,later,50+,5409,0,0.0
+0.5,all,after 16 weeks,1-5,3261134,0,0.0
+0.5,all,after 16 weeks,5-10,1045359,0,0.0
+0.5,all,after 16 weeks,10-20,539266,0,0.0
+0.5,all,after 16 weeks,20-30,109098,0,0.0
+0.5,all,after 16 weeks,30-50,31219,0,0.0
+0.5,all,after 16 weeks,50+,5409,0,0.0
 0.5,spring (Feb-Apr),week 1,1-5,89779,0,0.0
 0.5,spring (Feb-Apr),week 1,5-10,28895,0,0.0
 0.5,spring (Feb-Apr),week 1,10-20,12140,0,0.0
@@ -425,9 +425,9 @@ limit_pct,sprayed,since_spraying,rain_today_mm,rain_days,high_loss_days,chance_p
 0.5,spring (Feb-Apr),weeks 9-16,20-30,27693,0,0.0
 0.5,spring (Feb-Apr),weeks 9-16,30-50,7976,0,0.0
 0.5,spring (Feb-Apr),weeks 9-16,50+,434,5,1.152
-0.5,spring (Feb-Apr),later,1-5,3261134,0,0.0
-0.5,spring (Feb-Apr),later,5-10,1045359,0,0.0
-0.5,spring (Feb-Apr),later,10-20,539266,0,0.0
-0.5,spring (Feb-Apr),later,20-30,109098,0,0.0
-0.5,spring (Feb-Apr),later,30-50,31219,0,0.0
-0.5,spring (Feb-Apr),later,50+,5409,0,0.0
+0.5,spring (Feb-Apr),after 16 weeks,1-5,3261134,0,0.0
+0.5,spring (Feb-Apr),after 16 weeks,5-10,1045359,0,0.0
+0.5,spring (Feb-Apr),after 16 weeks,10-20,539266,0,0.0
+0.5,spring (Feb-Apr),after 16 weeks,20-30,109098,0,0.0
+0.5,spring (Feb-Apr),after 16 weeks,30-50,31219,0,0.0
+0.5,spring (Feb-Apr),after 16 weeks,50+,5409,0,0.0
