@@ -33,6 +33,8 @@ on the full data; do not let an assistant change them from memory.
   - [6.12 Frozen models and the check on new runs (26 Nov 2026)](#612-frozen-models-and-the-check-on-new-runs-26-nov-2026)
   - [6.13 The days behind the 1993 and 1998 totals (27 Nov 2026)](#613-the-days-behind-the-1993-and-1998-totals-27-nov-2026)
   - [6.14 Risk calendar with the limit as a share of the dose (29 Nov 2026)](#614-risk-calendar-with-the-limit-as-a-share-of-the-dose-29-nov-2026)
+  - [6.15 How often is the answer wrong? (8 Dec 2026; results pending)](#615-how-often-is-the-answer-wrong-8-dec-2026-results-pending)
+  - [6.16 Hurdle model for runoff water (tested 11 Dec 2026)](#616-hurdle-model-for-runoff-water-tested-11-dec-2026)
 - [7. The spray-day advisor (Task 4, prototype)](#7-the-spray-day-advisor-task-4-prototype)
   - [7.1 The app (rewritten 25 Nov, redesigned 26 Nov, risk calendar and farmer view added 29 Nov 2026)](#71-the-app-rewritten-25-nov-redesigned-26-nov-risk-calendar-and-farmer-view-added-29-nov-2026)
 - [8. New simulation runs](#8-new-simulation-runs)
@@ -1488,6 +1490,79 @@ varied table that gives about 15 s and about 1.4 GB; allow a few minutes
 and 2 GB on the PC. The dry-day count adds about 10 ms for each run that
 is scored (one daily file each). The feature table is read in batches of
 one million rows with six columns only.
+
+### 6.16 Hurdle model for runoff water (tested 11 Dec 2026)
+
+**Why.** A hint from the course: most rain days give no runoff in PRZM, and
+a hurdle (two-part) model is the usual answer to data with many zeros. The
+copy predicts a little runoff, and so a little pesticide loss, on many rain
+days where PRZM has none. This test asks whether a hurdle model does better
+for the runoff water. It is a test only, for the runoff water model only.
+
+**What it is.** Two models instead of one:
+- a yes/no model (LightGBM, binary): is there runoff today, more than
+  0.01 mm? This gives a chance p;
+- an amount model trained only on the days with more than 0.01 mm: how many
+  mm? This gives mu. It uses the same objective as the current runoff model
+  (tweedie, power 1.2), so the two sides differ only in being one or two
+  parts. Gamma was not used: it counts relative errors, so a 0.05 mm day
+  would weigh as much as a storm, while the score in mm is decided by the
+  storms.
+
+The prediction is p x mu (the expected amount). The "hard" version (mu if
+p is at least 0.5, else 0) is scored too. 0.01 mm: PRZM writes runoff with
+four significant digits, so even 0.001 mm occurs; 0.01 mm is far below any
+amount that carries a pesticide loss that matters. `--threshold` changes it.
+
+Both sides are trained again in every fold of `train --cv`, on the same nine
+held-out years, the same rows (one run per field), the same features, the
+same early stopping and the same stopping rows. The folds come from one
+shared function (`models.cv_folds`), also used by `yearly_cv`; its outputs
+were checked to be byte for byte the same as before the change. The current
+model retrained here gives the same yearly runoff R2 as `cv_by_year.csv`
+(a test checks this). Note: the pooled R2 here counts every held-out rain
+day, like the yearly R2; the pooled runoff R2 in `cv_summary.json` counts
+only rows with trusted pesticide results, so the two can differ slightly.
+
+**What is scored**, for the current model, p x mu and the hard version, per
+year and pooled: daily R2, RMSE (mm), R2 of run totals, total predicted /
+PRZM; on rain days where PRZM has no runoff (0.01 mm or less): the share
+predicted above 0.01 mm and above 0.1 mm, and the mean predicted mm; on days
+with runoff: R2 and the median relative error; and training minutes.
+
+**The verdict** (written to the file and printed in one line): "hurdle
+better" only if the pooled daily R2 of p x mu rises by at least 0.002 AND
+it is worse than the current model in at most 2 of the 9 years; otherwise
+"no clear gain".
+
+**To do on the project PC** (run it alone, in a fresh window):
+```bash
+python -m runoffwatch --dataset varied hurdle --years 1993 1998 --sample 0.2
+python -m runoffwatch --dataset varied hurdle
+```
+The first line is a quick trial (two years, a fifth of the fields); its
+file says "trial run" and is not the answer. The second is the real test.
+Options: `--rounds N` (most trees per model, default 1500), `--threshold`.
+It writes `docs/results/varied/hurdle_check.json` and
+`hurdle_check_by_year.csv` and prints a short table. Refused for
+`dosecheck`.
+
+**Results pending until run on the project PC.** Whatever the result, the
+frozen models in `models/` and `models/varied/` stay unchanged: this command
+saves no model. If the hurdle wins, that is a reason to consider it for a
+next model version, which would need its own new year-by-year test.
+
+**Time and memory.** Measured on made-up tables with the proportions of the
+varied table (one run in three is a water row, about 1,240 rain days per run)
+on a 4-core test machine: 2.2 million rows: 1.5 min for ten years, peak
+1.2 GB; 4.5 million rows: 1.7 GB; 8.9 million rows: about 0.5 min per year,
+2.7 GB. That is about 0.7 GB plus 0.22 GB per million rows, so about 6 GB for
+the 22.6 million rows of the varied table; allow 8 GB. Time depends mostly on
+how many trees early stopping keeps: with as many as on the made-up data,
+about 15 min for the nine years; if both hurdle parts run to 1,500 trees,
+about 40 min. Allow an hour. The trial line above takes a few minutes and
+about 2 GB. Only the needed columns are read, in batches; rows no fold uses
+are dropped while reading; memory is freed after each year.
 
 ---
 

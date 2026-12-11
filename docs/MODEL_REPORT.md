@@ -141,6 +141,17 @@ by its runoff, so that errors are counted in grams lost. The first version was
 trained on the logarithm of the amount; it was very exact for small losses but
 underestimated the large ones.
 
+**A hurdle model for the runoff water is being tested (11 Dec 2026; results pending).** Most rain
+days give no runoff in PRZM, but the runoff model predicts a little runoff, and so a little loss, on
+many of them. A course hint suggested a hurdle (two-part) model: a yes/no model for "runoff above
+0.01 mm today" (chance p) and an amount model trained only on days with runoff (tweedie 1.2, as the
+current model), with the prediction p x mu. `python -m runoffwatch --dataset varied hurdle` trains
+it and the current runoff model again in every fold of the year-by-year test (same years, rows,
+features and early stopping) and scores both, also on the days without runoff. It says "hurdle
+better" only if the pooled daily R² rises by at least 0.002 and the hurdle is worse in at most 2
+of the 9 years. Results are pending until it is run on the project PC. The frozen models stay
+unchanged whatever the result; the command saves no model (docs/PROJECT_HANDOFF.md, section 6.16).
+
 The models saved in `models/` (1 March only) and in `models/varied/` (varied spray dates and
 doses, section 4) are trained on **all years and all weather files** (warm-up left out). Their expected accuracy is
 the leave-one-year-out score; they cannot be tested themselves because no data is left over. The
