@@ -1,0 +1,480 @@
+{
+  "what": "Current runoff model vs a hurdle (two-part) model for the runoff water, each retrained in every fold of the leave-one-year-out test (same folds, rows, features and early stopping as `train --cv`). Nothing is saved as a model; the frozen models are not touched.",
+  "verdict": "no clear gain",
+  "verdict_detail": {
+    "verdict": "no clear gain",
+    "pooled_r2_gain": -0.004886717722592526,
+    "years_worse": [
+      1992,
+      1993,
+      1997,
+      1998
+    ],
+    "years_compared": 9,
+    "rule": "hurdle better only if the pooled daily R2 of the expected value (p x mu) rises by at least 0.002 AND it is worse than the current model in at most 2 of the years"
+  },
+  "trial_run": false,
+  "trial_note": null,
+  "settings": {
+    "threshold_mm": 0.01,
+    "classifier": {
+      "objective": "binary",
+      "metric": "binary_logloss"
+    },
+    "regressor": {
+      "objective": "tweedie",
+      "tweedie_variance_power": 1.2,
+      "metric": "rmse"
+    },
+    "baseline": {
+      "objective": "tweedie",
+      "tweedie_variance_power": 1.2,
+      "metric": "rmse"
+    },
+    "rounds": 1500,
+    "early_stopping_patience": 40,
+    "prediction": "expected = p x mu; hard = mu if p >= 0.5 else 0",
+    "sample_share_of_fields": null,
+    "held_out_years_all": [
+      1991,
+      1992,
+      1993,
+      1994,
+      1995,
+      1996,
+      1997,
+      1998,
+      1999
+    ],
+    "years_run": [
+      1991,
+      1992,
+      1993,
+      1994,
+      1995,
+      1996,
+      1997,
+      1998,
+      1999
+    ]
+  },
+  "rows_scored": 4911054,
+  "pooled": {
+    "baseline": {
+      "r2_daily": 0.9857465187953476,
+      "rmse_mm": 0.172254533950724,
+      "r2_run_totals": 0.9986041380764906,
+      "total_pred_over_true": 0.9949698624904002,
+      "dry_days": 4317030,
+      "dry_share_pred_above_0.01mm": 0.013304980507432193,
+      "dry_share_pred_above_0.1mm": 0.0009284160638216552,
+      "dry_mean_pred_mm": 0.0007443716188371041,
+      "wet_days": 594024,
+      "wet_r2": 0.98295743952784,
+      "wet_median_rel_error": 0.11358986367021522
+    },
+    "hurdle_expected": {
+      "r2_daily": 0.980859801072755,
+      "rmse_mm": 0.19961051345647984,
+      "r2_run_totals": 0.9983264882989217,
+      "total_pred_over_true": 0.9924396165385936,
+      "dry_days": 4317030,
+      "dry_share_pred_above_0.01mm": 0.0077462978019610705,
+      "dry_share_pred_above_0.1mm": 0.001091722781634596,
+      "dry_mean_pred_mm": 0.0004897147500921014,
+      "wet_days": 594024,
+      "wet_r2": 0.9770980250540474,
+      "wet_median_rel_error": 0.09947916693157155
+    },
+    "hurdle_hard": {
+      "r2_daily": 0.9808299655679198,
+      "rmse_mm": 0.199766028073565,
+      "r2_run_totals": 0.9983234699763318,
+      "total_pred_over_true": 0.9927382217163422,
+      "dry_days": 4317030,
+      "dry_share_pred_above_0.01mm": 0.0033078296884663763,
+      "dry_share_pred_above_0.1mm": 0.0012751822433478572,
+      "dry_mean_pred_mm": 0.00036810860223341425,
+      "wet_days": 594024,
+      "wet_r2": 0.9770673048374148,
+      "wet_median_rel_error": 0.09970401184777578
+    }
+  },
+  "by_year": {
+    "1991": {
+      "baseline": {
+        "r2_daily": 0.9864657223642648,
+        "rmse_mm": 0.10896420482240204,
+        "r2_run_totals": 0.9900720616755045,
+        "total_pred_over_true": 0.9939454316674639,
+        "dry_days": 468996,
+        "dry_share_pred_above_0.01mm": 0.020258168513164292,
+        "dry_share_pred_above_0.1mm": 0.0008699434536755111,
+        "dry_mean_pred_mm": 0.0013529901716165629,
+        "wet_days": 56289,
+        "wet_r2": 0.9833425346384174,
+        "wet_median_rel_error": 0.16595706797731252
+      },
+      "hurdle_expected": {
+        "r2_daily": 0.9894893036100585,
+        "rmse_mm": 0.09602450099649264,
+        "r2_run_totals": 0.9906005566509586,
+        "total_pred_over_true": 1.0060740841602214,
+        "dry_days": 468996,
+        "dry_share_pred_above_0.01mm": 0.009959573215976255,
+        "dry_share_pred_above_0.1mm": 0.0009211165980093647,
+        "dry_mean_pred_mm": 0.0005055833169837016,
+        "wet_days": 56289,
+        "wet_r2": 0.9870628085159174,
+        "wet_median_rel_error": 0.1374642579413713
+      },
+      "hurdle_hard": {
+        "r2_daily": 0.9894163722006745,
+        "rmse_mm": 0.0963570715265352,
+        "r2_run_totals": 0.9906040732422849,
+        "total_pred_over_true": 1.006988726412074,
+        "dry_days": 468996,
+        "dry_share_pred_above_0.01mm": 0.0037100529642043857,
+        "dry_share_pred_above_0.1mm": 0.0017910600516848757,
+        "dry_mean_pred_mm": 0.00040448612914264196,
+        "wet_days": 56289,
+        "wet_r2": 0.9870011483694865,
+        "wet_median_rel_error": 0.14009124833034137
+      }
+    },
+    "1992": {
+      "baseline": {
+        "r2_daily": 0.9829669064927454,
+        "rmse_mm": 0.16563933531489528,
+        "r2_run_totals": 0.9957424402220859,
+        "total_pred_over_true": 1.0012721672765346,
+        "dry_days": 524886,
+        "dry_share_pred_above_0.01mm": 0.018198237331534847,
+        "dry_share_pred_above_0.1mm": 0.001989003326436598,
+        "dry_mean_pred_mm": 0.0012409763219920161,
+        "wet_days": 69942,
+        "wet_r2": 0.9796853907239577,
+        "wet_median_rel_error": 0.15309081136712696
+      },
+      "hurdle_expected": {
+        "r2_daily": 0.9813425406666186,
+        "rmse_mm": 0.17335763182941827,
+        "r2_run_totals": 0.9958588326337752,
+        "total_pred_over_true": 1.0001699655538716,
+        "dry_days": 524886,
+        "dry_share_pred_above_0.01mm": 0.008687600736159852,
+        "dry_share_pred_above_0.1mm": 0.001897554897634915,
+        "dry_mean_pred_mm": 0.000687983469945432,
+        "wet_days": 69942,
+        "wet_r2": 0.9777261119671528,
+        "wet_median_rel_error": 0.12970967681324824
+      },
+      "hurdle_hard": {
+        "r2_daily": 0.9813149606062993,
+        "rmse_mm": 0.17348571594381226,
+        "r2_run_totals": 0.9958989310799293,
+        "total_pred_over_true": 1.0003793751960157,
+        "dry_days": 524886,
+        "dry_share_pred_above_0.01mm": 0.004349515894880031,
+        "dry_share_pred_above_0.1mm": 0.0020404430676375443,
+        "dry_mean_pred_mm": 0.0005638064445803347,
+        "wet_days": 69942,
+        "wet_r2": 0.9776984253078773,
+        "wet_median_rel_error": 0.13156559296525389
+      }
+    },
+    "1993": {
+      "baseline": {
+        "r2_daily": 0.9539580370050489,
+        "rmse_mm": 0.1798562273878709,
+        "r2_run_totals": 0.9844913669250185,
+        "total_pred_over_true": 1.0482168808541292,
+        "dry_days": 498195,
+        "dry_share_pred_above_0.01mm": 0.019546563092764882,
+        "dry_share_pred_above_0.1mm": 0.000752717309487249,
+        "dry_mean_pred_mm": 0.0008456336215360541,
+        "wet_days": 58440,
+        "wet_r2": 0.9403782858982737,
+        "wet_median_rel_error": 0.15623109511141178
+      },
+      "hurdle_expected": {
+        "r2_daily": 0.946686896977775,
+        "rmse_mm": 0.1935376860192888,
+        "r2_run_totals": 0.981051935493729,
+        "total_pred_over_true": 1.0609992013839806,
+        "dry_days": 498195,
+        "dry_share_pred_above_0.01mm": 0.011266672688405142,
+        "dry_share_pred_above_0.1mm": 0.0011441303104206184,
+        "dry_mean_pred_mm": 0.0006909198720490637,
+        "wet_days": 58440,
+        "wet_r2": 0.9309966185530769,
+        "wet_median_rel_error": 0.12519870508556366
+      },
+      "hurdle_hard": {
+        "r2_daily": 0.9463869087666976,
+        "rmse_mm": 0.19408143208379283,
+        "r2_run_totals": 0.9806718794601769,
+        "total_pred_over_true": 1.0601112060766036,
+        "dry_days": 498195,
+        "dry_share_pred_above_0.01mm": 0.0034926083160208353,
+        "dry_share_pred_above_0.1mm": 0.0013548911570770482,
+        "dry_mean_pred_mm": 0.0004140740093773908,
+        "wet_days": 58440,
+        "wet_r2": 0.9306183411157081,
+        "wet_median_rel_error": 0.12754208381561438
+      }
+    },
+    "1994": {
+      "baseline": {
+        "r2_daily": 0.9814979971789185,
+        "rmse_mm": 0.23993918217366242,
+        "r2_run_totals": 0.9773769700235413,
+        "total_pred_over_true": 0.9719320272217127,
+        "dry_days": 444984,
+        "dry_share_pred_above_0.01mm": 0.01656464052640095,
+        "dry_share_pred_above_0.1mm": 0.0013281376409039426,
+        "dry_mean_pred_mm": 0.0008194932210962261,
+        "wet_days": 63717,
+        "wet_r2": 0.9776546330789666,
+        "wet_median_rel_error": 0.11966557764797647
+      },
+      "hurdle_expected": {
+        "r2_daily": 0.9835841276091427,
+        "rmse_mm": 0.226007986683574,
+        "r2_run_totals": 0.9739788422643714,
+        "total_pred_over_true": 0.9677603987816367,
+        "dry_days": 444984,
+        "dry_share_pred_above_0.01mm": 0.012694838466102152,
+        "dry_share_pred_above_0.1mm": 0.0022922172482606118,
+        "dry_mean_pred_mm": 0.0008719349700360362,
+        "wet_days": 63717,
+        "wet_r2": 0.9801943062057397,
+        "wet_median_rel_error": 0.10696912697122304
+      },
+      "hurdle_hard": {
+        "r2_daily": 0.9835625078254485,
+        "rmse_mm": 0.22615676452266123,
+        "r2_run_totals": 0.9736052260302521,
+        "total_pred_over_true": 0.9677820430491441,
+        "dry_days": 444984,
+        "dry_share_pred_above_0.01mm": 0.004759721697858799,
+        "dry_share_pred_above_0.1mm": 0.0020832209697427325,
+        "dry_mean_pred_mm": 0.0006365408329493344,
+        "wet_days": 63717,
+        "wet_r2": 0.980176034620033,
+        "wet_median_rel_error": 0.10657126856883467
+      }
+    },
+    "1995": {
+      "baseline": {
+        "r2_daily": 0.992802878317111,
+        "rmse_mm": 0.13082162141630824,
+        "r2_run_totals": 0.9973342669916779,
+        "total_pred_over_true": 0.9986398409856294,
+        "dry_days": 422598,
+        "dry_share_pred_above_0.01mm": 0.013921031334743657,
+        "dry_share_pred_above_0.1mm": 0.0009086649723851035,
+        "dry_mean_pred_mm": 0.000695897083880145,
+        "wet_days": 47763,
+        "wet_r2": 0.9915360243179022,
+        "wet_median_rel_error": 0.15027675104917226
+      },
+      "hurdle_expected": {
+        "r2_daily": 0.9949026580360153,
+        "rmse_mm": 0.1100961138947037,
+        "r2_run_totals": 0.9978710799204568,
+        "total_pred_over_true": 0.9911803127775589,
+        "dry_days": 422598,
+        "dry_share_pred_above_0.01mm": 0.006211576959663794,
+        "dry_share_pred_above_0.1mm": 0.0008163786861272415,
+        "dry_mean_pred_mm": 0.00035553921495393403,
+        "wet_days": 47763,
+        "wet_r2": 0.9940048070073392,
+        "wet_median_rel_error": 0.1012748503058437
+      },
+      "hurdle_hard": {
+        "r2_daily": 0.9948875835422253,
+        "rmse_mm": 0.11025878867521778,
+        "r2_run_totals": 0.997869321148796,
+        "total_pred_over_true": 0.9919607474036326,
+        "dry_days": 422598,
+        "dry_share_pred_above_0.01mm": 0.003159030568057587,
+        "dry_share_pred_above_0.1mm": 0.0011216333252878623,
+        "dry_mean_pred_mm": 0.0003205876766959413,
+        "wet_days": 47763,
+        "wet_r2": 0.9939933260869593,
+        "wet_median_rel_error": 0.10510964624872537
+      }
+    },
+    "1996": {
+      "baseline": {
+        "r2_daily": 0.9848403037175454,
+        "rmse_mm": 0.12865262383089449,
+        "r2_run_totals": 0.9942580680797847,
+        "total_pred_over_true": 0.9723144894610061,
+        "dry_days": 533313,
+        "dry_share_pred_above_0.01mm": 0.0096753688734383,
+        "dry_share_pred_above_0.1mm": 0.00096753688734383,
+        "dry_mean_pred_mm": 0.0005915166141053175,
+        "wet_days": 78006,
+        "wet_r2": 0.9808494738267248,
+        "wet_median_rel_error": 0.09787341474040777
+      },
+      "hurdle_expected": {
+        "r2_daily": 0.9865072277367009,
+        "rmse_mm": 0.12137353272658988,
+        "r2_run_totals": 0.9931013369116374,
+        "total_pred_over_true": 0.9636579388625168,
+        "dry_days": 533313,
+        "dry_share_pred_above_0.01mm": 0.006429620129267428,
+        "dry_share_pred_above_0.1mm": 0.0011925454657958836,
+        "dry_mean_pred_mm": 0.00045646792410625013,
+        "wet_days": 78006,
+        "wet_r2": 0.9828856664899079,
+        "wet_median_rel_error": 0.08232103715356762
+      },
+      "hurdle_hard": {
+        "r2_daily": 0.9864352747602674,
+        "rmse_mm": 0.12169672705733506,
+        "r2_run_totals": 0.9930188253300566,
+        "total_pred_over_true": 0.9641181505230828,
+        "dry_days": 533313,
+        "dry_share_pred_above_0.01mm": 0.00298698887895101,
+        "dry_share_pred_above_0.1mm": 0.0009956629596503366,
+        "dry_mean_pred_mm": 0.00028701678181840447,
+        "wet_days": 78006,
+        "wet_r2": 0.9827927416155422,
+        "wet_median_rel_error": 0.08011701415300951
+      }
+    },
+    "1997": {
+      "baseline": {
+        "r2_daily": 0.9862634746080757,
+        "rmse_mm": 0.16412338868196316,
+        "r2_run_totals": 0.9956838005033908,
+        "total_pred_over_true": 1.004811887551433,
+        "dry_days": 560847,
+        "dry_share_pred_above_0.01mm": 0.006354674269453167,
+        "dry_share_pred_above_0.1mm": 0.00044932040289062794,
+        "dry_mean_pred_mm": 0.00033523837466127696,
+        "wet_days": 98118,
+        "wet_r2": 0.9823444076319202,
+        "wet_median_rel_error": 0.06251387104523247
+      },
+      "hurdle_expected": {
+        "r2_daily": 0.9857584533812168,
+        "rmse_mm": 0.16711314272447753,
+        "r2_run_totals": 0.996087022495918,
+        "total_pred_over_true": 1.0068452951639881,
+        "dry_days": 560847,
+        "dry_share_pred_above_0.01mm": 0.0042631947750456,
+        "dry_share_pred_above_0.1mm": 0.0004332732456445341,
+        "dry_mean_pred_mm": 0.0002492483757674909,
+        "wet_days": 98118,
+        "wet_r2": 0.9816964932065336,
+        "wet_median_rel_error": 0.06606975526812961
+      },
+      "hurdle_hard": {
+        "r2_daily": 0.9857525625455333,
+        "rmse_mm": 0.1671477012703945,
+        "r2_run_totals": 0.9960923107609544,
+        "total_pred_over_true": 1.0071008536829997,
+        "dry_days": 560847,
+        "dry_share_pred_above_0.01mm": 0.0019417060267773564,
+        "dry_share_pred_above_0.1mm": 0.0006258391325976603,
+        "dry_mean_pred_mm": 0.00019598474676716624,
+        "wet_days": 98118,
+        "wet_r2": 0.9816914494088368,
+        "wet_median_rel_error": 0.06625231324580834
+      }
+    },
+    "1998": {
+      "baseline": {
+        "r2_daily": 0.9878801290315948,
+        "rmse_mm": 0.235792177476564,
+        "r2_run_totals": 0.9960542976361372,
+        "total_pred_over_true": 0.978216959809519,
+        "dry_days": 521574,
+        "dry_share_pred_above_0.01mm": 0.007644169379608646,
+        "dry_share_pred_above_0.1mm": 0.0004831529178985149,
+        "dry_mean_pred_mm": 0.0003797623304252562,
+        "wet_days": 73170,
+        "wet_r2": 0.9861816036307463,
+        "wet_median_rel_error": 0.1087735459569999
+      },
+      "hurdle_expected": {
+        "r2_daily": 0.9683327084103239,
+        "rmse_mm": 0.38114116355386773,
+        "r2_run_totals": 0.9864367178048913,
+        "total_pred_over_true": 0.9650978791805217,
+        "dry_days": 521574,
+        "dry_share_pred_above_0.01mm": 0.005050098356129715,
+        "dry_share_pred_above_0.1mm": 0.0004428901747403053,
+        "dry_mean_pred_mm": 0.0002528429012498644,
+        "wet_days": 73170,
+        "wet_r2": 0.963887756029216,
+        "wet_median_rel_error": 0.09859398277801144
+      },
+      "hurdle_hard": {
+        "r2_daily": 0.9683290903089631,
+        "rmse_mm": 0.38116293630275805,
+        "r2_run_totals": 0.9864566815269696,
+        "total_pred_over_true": 0.9655102352065283,
+        "dry_days": 521574,
+        "dry_share_pred_above_0.01mm": 0.0027206110734047328,
+        "dry_share_pred_above_0.1mm": 0.0006442038905313532,
+        "dry_mean_pred_mm": 0.00021802477430058707,
+        "wet_days": 73170,
+        "wet_r2": 0.9638853028985993,
+        "wet_median_rel_error": 0.09910703888285813
+      }
+    },
+    "1999": {
+      "baseline": {
+        "r2_daily": 0.9931724792756774,
+        "rmse_mm": 0.13282914535131402,
+        "r2_run_totals": 0.9977696875781347,
+        "total_pred_over_true": 1.0115572925629284,
+        "dry_days": 341637,
+        "dry_share_pred_above_0.01mm": 0.00785043774532618,
+        "dry_share_pred_above_0.1mm": 0.0005444375170136724,
+        "dry_mean_pred_mm": 0.00042725146721085965,
+        "wet_days": 48579,
+        "wet_r2": 0.9914291549587945,
+        "wet_median_rel_error": 0.1021862377522035
+      },
+      "hurdle_expected": {
+        "r2_daily": 0.9934384770453962,
+        "rmse_mm": 0.13021595219162171,
+        "r2_run_totals": 0.9980156206313271,
+        "total_pred_over_true": 1.008212205293629,
+        "dry_days": 341637,
+        "dry_share_pred_above_0.01mm": 0.0054707189209599666,
+        "dry_share_pred_above_0.1mm": 0.0007025000219531257,
+        "dry_mean_pred_mm": 0.0003463236123127576,
+        "wet_days": 48579,
+        "wet_r2": 0.9917624426620595,
+        "wet_median_rel_error": 0.09549238760471777
+      },
+      "hurdle_hard": {
+        "r2_daily": 0.9934274922269276,
+        "rmse_mm": 0.13032490558857232,
+        "r2_run_totals": 0.9980054468592856,
+        "total_pred_over_true": 1.0086865803454834,
+        "dry_days": 341637,
+        "dry_share_pred_above_0.01mm": 0.0028187813380869168,
+        "dry_share_pred_above_0.1mm": 0.0008781250274414071,
+        "dry_mean_pred_mm": 0.0002979077296545601,
+        "wet_days": 48579,
+        "wet_r2": 0.9917518101557339,
+        "wet_median_rel_error": 0.09666855411355509
+      }
+    }
+  },
+  "train_minutes": {
+    "baseline": 16.63,
+    "hurdle": 36.92
+  },
+  "total_minutes": 58.23,
+  "headline_runoff_r2_from_cv_summary": 0.9857557797309503
+}
