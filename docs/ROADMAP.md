@@ -55,7 +55,7 @@ Still to do:
 - [ ] Adapt the LSTM to varied spray dates and to the warm-up rule (it still uses the warm-up period)
 - [ ] Look at the days where the surrogate is most wrong; are they special (snow, very long dry spells)?
 - [ ] SHAP for the surrogate itself, not only for the classifier
-- [ ] Run the hurdle test for the runoff water on the project PC (`python -m runoffwatch --dataset varied hurdle`, first with `--years 1993 1998 --sample 0.2`) and write down the verdict; the frozen models stay as they are either way (PROJECT_HANDOFF.md 6.16)
+- [x] Hurdle test for the runoff water (11 Dec 2026): no clear gain (pooled daily R² 0.981 vs 0.986, worse in 4 of 9 years); the current model stays (PROJECT_HANDOFF.md 6.16)
 - [ ] Sarah: do the driver ranking and the risk calendar make physical sense?
 
 ## Phase 5 – Farmer tool ✅ (prototype)

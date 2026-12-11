@@ -141,7 +141,7 @@ by its runoff, so that errors are counted in grams lost. The first version was
 trained on the logarithm of the amount; it was very exact for small losses but
 underestimated the large ones.
 
-**A hurdle model for the runoff water is being tested (11 Dec 2026; results pending).** Most rain
+**A hurdle model for the runoff water was tested and did not help (11 Dec 2026).** Most rain
 days give no runoff in PRZM, but the runoff model predicts a little runoff, and so a little loss, on
 many of them. A course hint suggested a hurdle (two-part) model: a yes/no model for "runoff above
 0.01 mm today" (chance p) and an amount model trained only on days with runoff (tweedie 1.2, as the
@@ -149,8 +149,15 @@ current model), with the prediction p x mu. `python -m runoffwatch --dataset var
 it and the current runoff model again in every fold of the year-by-year test (same years, rows,
 features and early stopping) and scores both, also on the days without runoff. It says "hurdle
 better" only if the pooled daily R² rises by at least 0.002 and the hurdle is worse in at most 2
-of the 9 years. Results are pending until it is run on the project PC. The frozen models stay
-unchanged whatever the result; the command saves no model (docs/PROJECT_HANDOFF.md, section 6.16).
+of the 9 years. **Result: no clear gain.** Pooled daily R² over the nine held-out years was 0.9809
+for the hurdle against 0.9857 for the current model (RMSE 0.200 vs 0.172 mm); the hurdle was worse in
+4 of 9 years (1992, 1993, 1997, 1998; most in 1998, 0.968 vs 0.988) and better in the other 5 by at
+most 0.003. It did cut the share of no-runoff days given more than 0.01 mm from 1.3 % to 0.8 % and
+the median error on runoff days from 11.4 % to 9.9 %, but it lost more on the large storms, which
+decide the loss, and took about twice as long to train. The retrained current model reproduced the
+published per-year runoff R² to four decimals, so both sides were compared under the same
+conditions (docs/results/varied/hurdle_check.json). The current model stays. The frozen models stay
+unchanged; the command saves no model (docs/PROJECT_HANDOFF.md, section 6.16).
 
 The models saved in `models/` (1 March only) and in `models/varied/` (varied spray dates and
 doses, section 4) are trained on **all years and all weather files** (warm-up left out). Their expected accuracy is
