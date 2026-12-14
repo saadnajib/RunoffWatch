@@ -1349,8 +1349,8 @@ for autumn spraying (Oct–Nov):
   weeks", see below);
 - by month of the year.
 
-Counted: 20,945,272 rain days of single fields with trusted pesticide
-results (varied runs); 14,215,349 after spring spraying and 6,729,923 after
+Counted: 21,338,429 rain days of single fields with trusted pesticide
+results (varied runs); 14,408,390 after spring spraying and 6,930,039 after
 autumn spraying.
 
 **Files** (new): `docs/results/varied/risk_by_rain_and_time_share_of_dose.csv`
@@ -1396,16 +1396,14 @@ spring no class with enough rain days reaches it.
 after spraying. Rain days later than that (sprayed in autumn, rain two
 springs later) were left out, and the app gave the total of rain days
 without saying so. The code now counts them in a last row called "after 16
-weeks" with no end. The stored tables were not made again, because the
-feature tables are only on the project PC. To do there:
-```bash
-python -m runoffwatch --dataset varied calendar
-python -m runoffwatch calendar
-```
-The left-out days hold no high-loss day, so the high-loss days counted do
-not change; the last row gets more rain days, so its chances can only
-fall, and the rows of the first 16 weeks stay the same. Until the tables
-are made again, the app calls the last row "Weeks 17-52" and says under the
+weeks" with no end. The stored tables were made again on the project PC on
+11 Dec 2026 and checked against the old ones: only the last row changed; its
+high-loss days are the same, it has more rain days (393,157 more in the
+varied table, from 20,945,272 to 21,338,429 rain days in all), so its chances
+stayed the same or fell; the rows of the first 16 weeks did not change. The
+1 March table (`docs/results/`) only got the new name: with spraying on
+1 March no rain day is more than a year after spraying. The app still reads
+an old table and then calls the last row "Weeks 17-52" and says under the
 table that later rain days are not counted.
 
 **Limits of the calendar.**
@@ -2197,8 +2195,8 @@ trained again, no stored result was changed):
   exactly at the limit (2.4 g/ha at 0.1 % of 2.4 kg/ha) could count in one
   place and not in another. The stored results were not made again: they
   come from float32 data, where this did not matter.
-- Risk calendar: the last row has no end (6.14). Run `calendar` again on
-  the project PC.
+- Risk calendar: the last row has no end (6.14). Tables made again on the
+  project PC on 11 Dec 2026.
 - Frozen models: every model file is checked, also when `FROZEN.json` does
   not list it (6.12).
 - "Pick a spray day" shows "practically none (less than 0.001 g/ha)"
