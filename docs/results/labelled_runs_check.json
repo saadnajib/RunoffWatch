@@ -74,7 +74,13 @@
     },
     "runoff_exceeds_applied": 5,
     "runs_with_warm_up": 209,
-    "warm_up_until": "2016-11-12"
+    "warm_up_until": "2016-11-12",
+    "runs_with_input_warnings": {
+      "plausible": 13,
+      "slightly elevated": 6,
+      "mass error": 6,
+      "aborted": 3
+    }
   },
   "sub_checks_used": [
     "PRZM yearly pesticide balance error (.OUT)",

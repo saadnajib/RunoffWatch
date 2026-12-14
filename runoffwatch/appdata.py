@@ -20,6 +20,10 @@ from .paths import DATASETS
 
 CAUTION = ("These numbers copy the simulator PRZM with one crop (winter cereals) and a fixed crop "
            "calendar. They are not field measurements.")
+# Why 0.1 % of the dose on one day is a notable day: FOCUS SWS final report (2001/2003), section 6.2.3, "in all
+# cases tested the maximum amount of runoff predicted was less than 1% of applied".
+FOCUS_LIMIT_NOTE = ("FOCUS reports runoff losses below 1 % of the applied dose in all its test cases; "
+                    "0.1 % on one day marks a notable day.")
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 # The simulated years are labelled 1990-1999, but their weather is the real weather of 2006-2015 (docs/DATA_REPORT.md;
 # the same number as longrun.YEAR_SHIFT).

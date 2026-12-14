@@ -184,3 +184,23 @@ def test_command_writes_json_and_small_csv(labelled, tmp_path, capsys):
 def test_command_without_label_file(tmp_path):
     with pytest.raises(SystemExit, match="laeufe_uebersicht.csv"):
         main(["labelcheck", str(tmp_path), "--results", str(tmp_path / "r")])
+
+
+def test_input_range_check_is_information_only(checked, labelled, tmp_path):
+    """The input check adds a column and a count; the short test .inp files cannot be read, so all say why."""
+    t, s = checked
+    assert t["input_warnings"].str.startswith("not checked").all()
+    assert sum(s["information_only"]["runs_with_input_warnings"].values()) == 0
+    # a full .inp with the template Henry value 0.03 is flagged, and the verdict does not change
+    from conftest import write_full_inp
+
+    copy = tmp_path / "copy"
+    import shutil
+    shutil.copytree(labelled, copy)
+    run = copy / "ergebnisse" / "001_Alpha" / "henry_0"
+    write_full_inp(run / "eingabe.inp", henry_field="0.30E-01")
+    t2, s2 = labelcheck.check_labelled_runs(copy)
+    r = row(t2, "001_Alpha/henry_0")
+    assert "Henry constant 0.03" in r["input_warnings"]
+    assert r["our_verdict"] == row(t, "001_Alpha/henry_0")["our_verdict"]
+    assert s2["information_only"]["runs_with_input_warnings"]["plausible"] == 1

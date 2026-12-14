@@ -239,3 +239,36 @@ def test_dry_day_loss_from_the_daily_files(tmp_path):
     assert dd["checked"] and dd["events_checked"] == 6 and dd["events_with_loss_on_dry_days"] == 1
     assert dd["events_where_a_dry_day_reaches_the_limit"] == 1
     assert dd["przm_verdict_changes"] == {"OK -> Avoid": 1}
+
+
+def test_pat_rule_uses_the_two_days_before_and_after(tmp_path):
+    """FOCUS PAT window: more than 2 mm on any day from 2 days before to 2 days after -> Avoid (reference only)."""
+    cases = {
+        "p1_wet_before": [],          # 5 mm two days before the spray day (a row of the previous spraying)
+        "p2_wet_after": [(2, 3, 0.0, 0.0)],
+        "p3_two_mm": [(1, 2, 0.0, 0.0)],     # exactly 2 mm is allowed
+        "p4_late": [(3, 9, 0.0, 0.0)],       # day 3 is outside the PAT window
+        "p5_dry": [],
+        "p6_wet_3_before": [],               # 3 days before: outside the window
+    }
+    F, P = make_case(cases)
+    prev = pd.Timestamp("1991-03-01")
+    extra = [("p1_wet_before", SPRAY - pd.Timedelta(days=2), 5.0), ("p6_wet_3_before", SPRAY - pd.Timedelta(days=3), 8.0),
+             ("p5_dry", SPRAY - pd.Timedelta(days=1), 1.5)]
+    F = pd.concat([pd.DataFrame([{"run": r, "date": d, "days_since_app": float((d - prev).days), "pest_clean": True,
+                                  "rain_mm": mm, "app_rate_kgha": 2.4} for r, d, mm in extra]), F], ignore_index=True)
+    F.to_parquet(tmp_path / "f.parquet")
+    seasons, windows = sc.season_table(tmp_path / "f.parquet", P["run"].unique(), 7, batch_rows=2)
+    seasons = seasons[seasons["spray_date"] == SPRAY]          # the earlier sprayings have no window rows
+    summary, table, ev = sc.check_spray_verdicts(P, seasons, windows, None, horizons=(7,), limits_pct=(0.1,))
+    got = dict(zip(ev["run"], ev["rain_pat_max_mm"]))
+    assert got == {"p1_wet_before": 5.0, "p2_wet_after": 3.0, "p3_two_mm": 2.0, "p4_late": 0.0, "p5_dry": 1.5,
+                   "p6_wet_3_before": 0.0}
+    verdict = dict(zip(ev["run"], sc._pat_rule(ev["rain_pat_max_mm"], np.zeros(len(ev), bool))))
+    assert {r for r, v in verdict.items() if v == "Avoid"} == {"p1_wet_before", "p2_wet_after"}
+    h = sc.headline_entry(summary, 7, 0.1, "without")
+    assert h["methods"]["rain_pat_2mm"]["said_avoid"] == 2
+    assert "rain_pat_2mm" in sc.RAIN_METHODS and "FOCUS" in summary["pat_rule"]
+    assert set(table["method"]) == set(sc.METHODS)
+    # first rows of the runs: p1 and p6 start before the PAT window, the others on or after it
+    assert summary["events"]["pat_rule_days_before_not_in_feature_table"] == 4

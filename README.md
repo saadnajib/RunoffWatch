@@ -69,6 +69,10 @@ app on top of it that tells a farmer on which day spraying loses the least pesti
 > - New check: how often is the answer of "Should I spray?" wrong, scored against PRZM's own answer on
 >   past sprayings (`spraycheck`; docs/PROJECT_HANDOFF.md, section 6.15). Results pending until it is
 >   run on the project PC.
+> - 14 Dec 2026: settings and rules checked against the public FOCUS documentation (0.1 % limit, rain
+>   rule, reference soil moisture, Henry limit, slope); new information-only command `inputcheck` for
+>   `.inp` files, and `spraycheck` also scores the FOCUS PAT rain rule as a reference
+>   (docs/PROJECT_HANDOFF.md, section 5.3).
 
 ## Documents
 
