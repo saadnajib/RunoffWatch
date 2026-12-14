@@ -704,8 +704,8 @@ File: [`results/risk_by_rain_and_weeks_since_spraying.csv`](results/risk_by_rain
 **With the limit as a share of the dose (29 Nov 2026).** A fixed limit of 1 g/ha cannot hold
 across compounds, so the risk calendar was counted again with the limit as a share of the dose
 (0.01, 0.02, 0.05, 0.1, 0.2 or 0.5 %). It is counted from PRZM's own results (trusted results of
-the varied runs, warm-up left out), not from predictions of the copy: 20,945,272 rain days of
-single fields, 14,215,349 after spring spraying and 6,729,923 after autumn spraying. The table
+the varied runs, warm-up left out), not from predictions of the copy: 21,338,429 rain days of
+single fields, 14,408,390 after spring spraying and 6,930,039 after autumn spraying. The table
 shows the chance in % that a rain day is a high-loss day at the limit 0.1 % of the dose, for all
 sprayings:
 
@@ -720,13 +720,10 @@ sprayings:
 
 The row "Later" in these stored tables ends 366 days after spraying: rain days more than a year
 after spraying (sprayed in autumn, rain two springs later) were left out. This was found in the
-code review of 8 Dec 2026. The code now counts them in a last row called "after 16 weeks", but the
-stored tables were not made again, because the feature tables are only on the project PC. Run
-`python -m runoffwatch --dataset varied calendar` and `python -m runoffwatch calendar` there. The
-left-out days hold no high-loss day, so the high-loss days counted do not change; the last row gets
-more rain days, so its chances can only fall, and the rows of the first 16 weeks stay the same.
-Until then the app calls the last row "Weeks 17-52" and says under the table that later days are
-not counted.
+code review of 8 Dec 2026. The code now counts them in a last row called "after 16 weeks"; the
+tables were made again on the project PC on 11 Dec 2026. Checked against the old tables: only the
+last row changed, its high-loss days are the same and it has 393,157 more rain days, so its chances
+stayed the same or fell; the first 16 weeks did not change.
 
 In the first two weeks after spraying a day with 20 mm of rain or more is more likely than not a
 high-loss day. A medium rain of 10-20 mm is much more dangerous in week 1 after autumn spraying
