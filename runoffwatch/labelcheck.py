@@ -15,7 +15,9 @@ Our verdict is the rule `audit --trust balance` uses for the corrected data (qua
 a run is trusted when PRZM's own yearly pesticide balance error stays at or below
 quality.BALANCE_TOLERANCE and the run is as long as the longest run in the folder (not crashed).
 The decay rule (przm_io.check_soil_decay) and "runoff more than applied" are reported as well, for
-information only, as `qc` does. Nothing here changes the rule; the labels are only compared with it.
+information only, as `qc` does. So is the input-range check of the .inp file (`inputcheck`: Henry constant,
+curve numbers, reference moisture, fixed FOCUS values), in the column `input_warnings`. Nothing here
+changes the rule; the labels are only compared with it.
 """
 
 from __future__ import annotations
@@ -28,6 +30,7 @@ import numpy as np
 import pandas as pd
 
 from . import quality
+from .inputcheck import check_inp
 from .przm_io import _one, check_soil_decay, read_zts
 from .przm_spikes import daily_features
 
@@ -119,11 +122,21 @@ def read_run_without_met(run: Path) -> pd.DataFrame:
     return daily_features(zts)
 
 
+def input_warnings(run: Path) -> str:
+    """The input-range warnings of the run's .inp file, joined with ' | ' ('' = none; information only)."""
+    inp = sorted(p for p in Path(run).iterdir() if p.suffix.lower() == ".inp")
+    if len(inp) != 1:
+        return f"not checked: {len(inp)} .inp files"
+    r = check_inp(inp[0])
+    return " | ".join(r["warnings"]) if r["readable"] else r["note"]
+
+
 def check_run(run: Path) -> dict:
     """All sub-checks of one run that work without a .met file (quality functions, one run at a time)."""
     row = {"readable": False, "n_days": np.nan, "start": pd.NaT, "end": pd.NaT,
            "max_balance_error": np.nan, "has_out": False, "decay_rule_unstable": None,
-           "runoff_exceeds_applied": None, "clean_from": pd.NaT, "read_error": ""}
+           "runoff_exceeds_applied": None, "clean_from": pd.NaT, "read_error": "",
+           "input_warnings": input_warnings(run)}
     try:
         df = read_run_without_met(run)
     except Exception as e:  # one bad run must not stop the others
@@ -163,6 +176,12 @@ def verdict(row: pd.Series, full_days: float) -> tuple[str, str]:
     if reasons:
         return "not trusted", "; ".join(reasons)
     return "trusted", f"largest yearly PRZM balance error {err:.2g} kg/ha <= {tol:g}, full length"
+
+
+def has_input_warning(t: pd.DataFrame) -> pd.Series:
+    """True where the input-range check found something (not where it could not read the file)."""
+    w = t["input_warnings"].fillna("").astype(str)
+    return (w != "") & ~w.str.startswith("not checked")
 
 
 def check_labelled_runs(folder: str | Path) -> tuple[pd.DataFrame, dict]:
@@ -212,6 +231,8 @@ def check_labelled_runs(folder: str | Path) -> tuple[pd.DataFrame, dict]:
             "runs_with_warm_up": int(t["clean_from"].notna().sum()),
             "warm_up_until": (pd.to_datetime(t["clean_from"]).mode().min().date().isoformat()
                               if t["clean_from"].notna().any() else None),
+            "runs_with_input_warnings": {c: int((has_input_warning(t) & (t["their_class"] == c)).sum())
+                                         for c in cols},
         },
         "sub_checks_used": ["PRZM yearly pesticide balance error (.OUT)", "run length (crashed or not, .ZTS)"],
         "sub_checks_skipped": SKIPPED_CHECKS,
@@ -227,6 +248,6 @@ def write_label_check(folder: str | Path, results: str | Path = "docs/results") 
     out = t.assign(max_balance_error=t["max_balance_error"].map(lambda v: f"{v:.3g}"),
                    end=pd.to_datetime(t["end"]).dt.date)
     out[["run_id", "substance", "variant", "their_class", "their_balance_ratio", "our_verdict", "agrees",
-         "max_balance_error", "n_days", "end", "decay_rule_unstable", "reason"]].to_csv(results / OUT_CSV, index=False)
+         "max_balance_error", "n_days", "end", "decay_rule_unstable", "reason", "input_warnings"]].to_csv(results / OUT_CSV, index=False)
     (results / OUT_JSON).write_text(json.dumps(summary, indent=2, ensure_ascii=False, default=str) + "\n")
     return summary

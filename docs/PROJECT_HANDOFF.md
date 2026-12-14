@@ -18,6 +18,7 @@ on the full data; do not let an assistant change them from memory.
 - [5. The data problem (Task 1)](#5-the-data-problem-task-1)
   - [5.1 Local re-runs: two settings are wrong (23 Nov 2026)](#51-local-re-runs-two-settings-are-wrong-23-nov-2026)
   - [5.2 Warm-up rule (added 25 Nov 2026, evening)](#52-warm-up-rule-added-25-nov-2026-evening)
+  - [5.3 Checked against the FOCUS literature (14 Dec 2026)](#53-checked-against-the-focus-literature-14-dec-2026)
 - [6. The models (Tasks 2 and 3)](#6-the-models-tasks-2-and-3)
   - [6.1 Feature table](#61-feature-table)
   - [6.2 The surrogate: two stages](#62-the-surrogate-two-stages)
@@ -604,6 +605,92 @@ on 26 Nov):
 To use it on a data set: run `audit` again (it writes `clean_from`), then
 `features`, `train`, `train --cv` and `france` (section 10). Older
 `run_quality.csv` files without the column mean "no warm-up anywhere".
+
+### 5.3 Checked against the FOCUS literature (14 Dec 2026)
+
+The project's settings and rules were compared with the public FOCUS
+documentation: the FOCUS surface water scenarios final report (2001/2003),
+its Appendix D (scenario parameters) and Appendix K (PRZM input records),
+the Generic guidance for FOCUS surface water scenarios (version 1.4) and the
+course's instructions for the PRZM runs ("Logbook PRZM runs"). No result
+changed. What was found:
+
+- **The 0.1 % limit is in line with FOCUS.** The final report, section 6.2.3:
+  "in all cases tested the maximum amount of runoff predicted was less than
+  1% of applied". Section 6.4.2 gives field data of the same order: 0.07 to
+  1.6 % of the applied amount lost with runoff in a year (Bologna), and
+  PRZM losses of 0.3 to 2.0 % in scenario R3. So 0.1 % of the dose on one
+  day is a tenth of a whole worst-case total and marks a notable day. It is
+  still our own choice, not an official limit (6.10). The app's About tab
+  now says this in one sentence.
+- **The 5 mm rain rule of "Should I spray?" is a choice; FOCUS has a
+  stricter one for another purpose.** The Pesticide Application Tool (PAT,
+  final report 5.6.4; Generic guidance 1.4) picks spray dates for the
+  scenarios with "No more than 2 mm/day of precipitation should occur on any
+  day within two days before or after an application" and at least 10 mm
+  within 10 days after. That is a rule for worst-case but plausible timing in
+  a scenario, not advice to farmers. The app's rule (5 mm on the spray day
+  only, `appdata.RAIN_DAY_MM`) is unchanged. `spraycheck` now also scores
+  the first PAT rule as a reference (method `rain_pat_2mm`, 6.15); results
+  wait for the next run of `spraycheck`.
+- **Reference soil moisture: the manual and the project disagree.**
+  Appendix K, Record 32b: with ABSREL = 1 the reference moisture is entered
+  as V/V %; with ABSREL = 2 as "percent of field capacity". The course runs
+  use line 46 "2 0.70 100" (ABSREL 2, Walker exponent 0.70, reference 100),
+  which follows the manual's wording. The project uses 1, because with 100
+  decay was about 25 times too slow in the program build we have (5.1). Both
+  facts stand; which one is right is still open for the model owner in
+  Landau. A test that could settle it: runs with ABSREL = 1 and the
+  reference moisture set to the topsoil field capacity, entered once as 38.7
+  (V/V %, as the manual says) and once as 0.387 (a fraction); whichever gives
+  the expected decay shows which unit this build expects. Also look for a
+  version string in KECHO.PRN, to compare the build with the one the
+  manual describes.
+- **Henry constant: units and the 1e-4 limit.** PRZM wants the
+  dimensionless value, Henry = P·M/(C·R·T) (Appendix K, Record 26; course
+  instructions, section 4). In the course's test runs the mass balance
+  stays constant up to Henry ≈ 1e-4 and is wrong above it (1.19 times the
+  applied amount at 1e-2, 3.53 at 3e-2); weakly sorbing substances (topsoil
+  Kd below 1) are off already at 1e-3. The new command `inputcheck`
+  (section 10) warns about this and about the other settings below.
+- **Slope only changes erosion.** PRZM computes the runoff volume from the
+  curve number; slope enters only the erosion equation (MUSS, through the
+  USLE length-slope factor; final report 5.6.3, Appendix K). This confirms
+  the app's sentence that the slope is not asked because it does not change
+  the runoff water.
+- **Erosion loss is not in the target.** The pesticide carried on eroded
+  soil (`pest_erosion_gha`, EFLX1 in the .ZTS) is read by `przm_io` but is
+  not part of the loss the copy learns. How large it is in our runs was not
+  measured here; on steep fields, and on fields with varied slopes, it can
+  matter. FOCUS
+  itself only covers slopes of 3 to 5 % in R1 to R4 (Appendix D,
+  Tables D.14 to D.17). A limit (section 12).
+- **The course's example field differs from FOCUS R1 in a few values.**
+  FOCUS R1 (Appendix D): slope 3 %, curve numbers 81/81/86/91 for winter
+  cereals (Table D.4), maximum rooting depth 130 cm (Table D.3), crop height
+  100 cm (Table D.1), topsoil field capacity 33.8 % by volume (Table D.14).
+  The example .inp has rooting depth 100 cm, crop height 110 cm (the spring
+  cereals value) and field capacity 0.387. The fixed FOCUS values are kept:
+  air diffusion 4300 cm²/day, enthalpy of vaporisation 22.7 kcal/mol,
+  Walker exponent 0.7. Our French fields have their own soils anyway, so
+  these differences are a limit of the comparison with R1, not a fault.
+
+**New check `inputcheck`** (`runoffwatch/inputcheck.py`): reads an .inp
+file (or every .inp below a folder) and lists warnings, each with its FOCUS
+source: Henry above 1e-4 (stronger wording when the topsoil Kd is below 1),
+curve numbers outside 50 to 100, ABSREL other than 2 or reference moisture
+other than 1 or 100, and air diffusion, enthalpy or Walker exponent other
+than the FOCUS values. `labelcheck` shows the same warnings per run in the
+column `input_warnings`. Information only: no verdict and no tolerance of
+the Task-1 checker changed.
+
+Tried on the chemistry group's 209 labelled runs (14 Dec 2026, input files
+only, before any output is read): it warned on all 15 runs the group did not
+label plausible (3 aborted, 6 mass error, 6 slightly elevated), all through
+the Henry constant, and on 13 of the 194 plausible runs. So it also catches
+the 5 slightly elevated runs that the output check trusts (DATA_REPORT
+section 7), at the price of 13 false alarms out of 194. That is why it stays
+a warning and not a verdict.
 
 ---
 
@@ -1445,7 +1532,10 @@ sprayings, by spray season and by year:
 The copy is compared with rules that look at rain only, on the same
 sprayings: "Avoid if more than X mm fall in the window" (X chosen on the
 other years, one year left out at a time), "Avoid if any day has 20 mm or
-more" (the rule of thumb of 6.14), and "always OK". If a rain-only rule is
+more" (the rule of thumb of 6.14), "Avoid if any day from 2 days before to
+2 days after the spray day has more than 2 mm" (the first rule of the FOCUS
+Pesticide Application Tool, a scenario rule, scored as a reference only;
+5.3), and "always OK". If a rain-only rule is
 nearly as good (at most 1 point more dangerous answers and at most 5
 points fewer OK answers), the command says so plainly. A separate count
 looks in the daily files for pesticide lost on days with less than 1 mm of
@@ -2083,6 +2173,7 @@ Full pipeline from the raw data (put the ten archives in `data/raw/archives/`):
 | – | `python -m runoffwatch rerun --exe ...` (Windows only) | Runs PRZM again on every folder with inputs, with the two corrected settings; with `--variants N`, N extra copies per field with varied spray dates and dose (`--spray-windows`, `--doses`, `--seed`); `--sample N` uses only N fields, spread evenly over all fields | about 1.5 h for 6,958 folders, four at a time; `--variants 2`: about 2.6 h for 11,218 runs |
 | – | `python -m runoffwatch --dataset dosecheck check` | Scores the frozen models on runs they were not trained on; trains nothing (6.12, 8.3). Options `--features`, `--models`, `--results` | not measured yet |
 | – | `python -m runoffwatch --dataset varied calendar` | Risk calendar: writes the two risk tables with the limit as a share of the dose from the feature table; trains nothing (6.14). Without `--dataset` for the 1-March-only runs; refused for `dosecheck` | under 1 min |
+| – | `python -m runoffwatch inputcheck <file or folder>` | Input-range check of `.inp` files: Henry constant, curve numbers, reference moisture, fixed FOCUS values; prints warnings with their FOCUS source, `--out FILE.csv` for a table; changes no verdict (5.3) | seconds |
 
 The `rerun` command, first as a test on 20 folders, then on all (it skips
 folders that are already done, so it can be stopped with Ctrl+C and started
@@ -2279,6 +2370,7 @@ Modules (`runoffwatch/`):
 |---|---|
 | `przm_io.py` | Reads `.met`, `.ZTS`, `.OUT`, `mc.log`; converts units; sanity checks; `read_crop_emergences(inp)` reads the emergence dates of the crop cycles |
 | `przm_inp.py` | Reads field / soil / pesticide settings from `.inp` |
+| `inputcheck.py` | Input-range warnings for `.inp` files, each with its FOCUS source (`inputcheck` command, column `input_warnings` of `labelcheck`; information only, 5.3) |
 | `batch.py` | Unpack, inventory, quality-check all runs in parallel |
 | `quality.py` | Envelope rule, balance rule, Isolation Forest, causes of the breakdown; `warm_up_end` and the `clean_from` column of `run_quality.csv` (5.2) |
 | `features.py` | Feature table; `weather_features` is shared by training and the advisor; `run_feature_rows(..., clean_from)` drops the warm-up period |
@@ -2412,7 +2504,19 @@ Reports in `docs/`: `DATA_REPORT.md`, `MODEL_REPORT.md`, `RELATED_WORK.md`,
    (6.14) is an average over all fields; to use it, someone still needs a
    rain forecast. In "Should I spray?" a day with 5 mm of rain or
    more on the spray day itself is never offered; that threshold is our own
-   choice (7.1).
+   choice (7.1). FOCUS uses a stricter rule for another purpose (no more
+   than 2 mm on any day from 2 days before to 2 days after spraying, to
+   time scenario sprayings; 5.3).
+18. **Checked against FOCUS (5.3).** The reference soil moisture of 1 goes
+   against the wording of the PRZM manual for FOCUS (Appendix K, Record 32b:
+   "percent of field capacity", so 100); the reason is the decay rate in our
+   program build, and the question is open for the model owner in Landau.
+   Henry values above about 1e-4 break PRZM's mass balance. Slope changes
+   only erosion in PRZM, and the pesticide lost with eroded soil is not part
+   of the loss the copy learns, a limit for steep or varied fields (FOCUS
+   covers 3–5 % slopes only). The course's example field differs from FOCUS
+   R1 in rooting depth (100 against 130 cm), crop height (110 against
+   100 cm) and topsoil field capacity (0.387 against 33.8 %).
 
 ---
 

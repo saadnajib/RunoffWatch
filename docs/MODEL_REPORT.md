@@ -487,6 +487,13 @@ share of the dose. It starts with 0.1 % (2.4 g/ha at 2.4 kg/ha); the user can ch
 0.05, 0.1, 0.2 or 0.5 %. The 0.1 % is our own starting value, not an official limit. Which share is
 serious for which compound group is still open.
 
+**How 0.1 % compares with FOCUS** (checked 14 Dec 2026). The FOCUS surface water scenarios final
+report states in section 6.2.3 that "in all cases tested the maximum amount of runoff predicted was
+less than 1% of applied", and its field evidence in section 6.4.2 is of the same order (0.07 to 1.6 %
+of the applied amount lost with runoff in a year near Bologna; PRZM 0.3 to 2.0 % in scenario R3).
+A single day at 0.1 % of the dose is a tenth of such a whole-year worst case, so it marks a notable
+day. This supports the start value; it does not make it an official limit.
+
 **Scores** (no model retrained; the alarm "predicted loss at or above the limit" scored again on
 the saved held-out predictions of the year-by-year test; entry `alarm_by_share_of_dose` in
 [`results/varied/cv_summary.json`](results/varied/cv_summary.json)). Varied data, 4,815,867 rain

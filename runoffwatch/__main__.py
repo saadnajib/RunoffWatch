@@ -36,6 +36,8 @@ Commands (run in this order):
   spraycheck how often is the app's spray-day verdict (OK / Caution / Avoid) wrong? scored against PRZM's own
              verdict on past sprayings -> <results>/spray_verdict_check.json and .csv (trains nothing)
   labelcheck Task 1 on runs labelled by another group: our verdict vs theirs -> <results>/labelled_runs_check.*
+  inputcheck input-range check of .inp files (Henry constant, curve numbers, reference moisture, fixed FOCUS
+             values); prints warnings with their FOCUS source, optional CSV with --out (changes no verdict)
   hurdle     a test only: the current runoff model vs a hurdle (two-part) model, retrained in every fold of
              `train --cv` -> <results>/hurdle_check.json and hurdle_check_by_year.csv (saves no model)
 """
@@ -254,6 +256,10 @@ def build_parser() -> argparse.ArgumentParser:
     lc = sub.add_parser("labelcheck", help="Task 1 on runs someone else labelled: compare our verdict with their labels")
     lc.add_argument("folder", help="folder with laeufe_uebersicht.csv and ergebnisse/<Nr>_<substance>/<variant>/")
     lc.add_argument("--results", default="docs/results", help="where the two result files go (default: %(default)s)")
+
+    ic = sub.add_parser("inputcheck", help="warn about .inp settings outside known-safe or FOCUS values (information only)")
+    ic.add_argument("target", help="one .inp file, or a folder searched for .inp files")
+    ic.add_argument("--out", default=None, help="write one row per file to this CSV file (default: print only)")
 
     hu = sub.add_parser("hurdle", help="test a hurdle (two-part) runoff model against the current one (saves no model)")
     hu.add_argument("--features", default=None, help="feature table" + DS)
@@ -552,6 +558,23 @@ def _run(a: argparse.Namespace) -> int:
             print(f"  {d['run_id']}: theirs {d['their_class']}, ours {d['our_verdict']} - {d['reason']}")
         print("skipped: " + "; ".join(m["sub_checks_skipped"]))
         print(f"details: {Path(a.results) / OUT_JSON}, {Path(a.results) / OUT_CSV}")
+    elif a.cmd == "inputcheck":
+        from .inputcheck import check_inputs
+        t = check_inputs(a.target)
+        for r in t.itertuples():
+            if not r.readable:
+                print(f"{r.path}: {r.note}")
+            elif r.n_warnings:
+                print(f"{r.path}:")
+                for w in r.warnings.split(" | "):
+                    print(f"  - {w}")
+        n_read = int(t["readable"].sum()) if len(t) else 0
+        print(f"\n.inp files: {len(t)} | checked: {n_read} | with warnings: {int((t['n_warnings'] > 0).sum())} | "
+              f"not readable: {len(t) - n_read}")
+        if a.out:
+            Path(a.out).parent.mkdir(parents=True, exist_ok=True)
+            t.to_csv(a.out, index=False)
+            print(f"details: {a.out}")
     elif a.cmd == "hurdle":
         from .hurdle import OUT_CSV, OUT_JSON, THRESHOLD_MM, hurdle_cv, summary_lines
         if not Path(a.features).is_file():

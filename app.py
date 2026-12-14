@@ -1089,6 +1089,7 @@ Only the first two tabs compute something new. The other tabs show results that 
 A day on which the field loses at least a chosen share of the dose, {ad.fmt_pct_small(DEFAULT_SHARE_OF_DOSE_PCT)} to start with.
 The limit follows the dose because doses differ a lot between compounds: one gram per hectare is nothing for a
 herbicide sprayed at kilograms per hectare, and serious for an insecticide sprayed at a few grams.
+{ad.FOCUS_LIMIT_NOTE} (FOCUS surface water scenarios report, section 6.2.3.)
 Which share is serious depends on the compound. No value in this app is an official limit.
 
 #### Limits

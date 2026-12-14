@@ -411,6 +411,7 @@ def test_app_with_repo_files(monkeypatch):
     body = texts(at)
     assert "Project task: 4, the spray-day advisor." in body        # every tab names its project task
     assert "1 g/ha or more" not in body                             # the limit is a share of the dose now
+    assert ad.FOCUS_LIMIT_NOTE in body                              # About: why 0.1 % is a notable day
     if not errors(at):                               # models loaded (they may be mid-rewrite)
         assert "Lowest predicted loss: spraying on" in body
         assert ad.CAUTION in body

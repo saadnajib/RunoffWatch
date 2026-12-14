@@ -38,6 +38,15 @@ Methods besides the copy, on the same events:
                      year, the largest X on a 0-150 mm grid whose dangerous share on the OTHER years is not
                      above the copy's dangerous share on those years. With one year only, X is fitted on it.
   rain_day_20mm      "Avoid if any day of the window has 20 mm or more" (the project's rule of thumb).
+  rain_pat_2mm       "Avoid if any day from 2 days before to 2 days after the spray day has more than 2 mm" (the first
+                     rule of the FOCUS Pesticide Application Tool, FOCUS SWS final report, section 5.6.4: "No more
+                     than 2 mm/day of precipitation should occur on any day within two days before or after an
+                     application"). FOCUS uses it to pick worst-case-timed but plausible spray dates in its
+                     scenarios, not as advice; it is scored here only as a reference rule. Its second rule (at
+                     least 10 mm within 10 days after) is not used. The feature table has every day with 1 mm or
+                     more, so a day not in it had less than 1 mm and passes. The two days before come from a
+                     second read of the feature table (`rain_before_spraying`); a day before the first row of a
+                     run (first three days, warm-up period) counts as dry, and such events are counted.
   always_ok          always OK (with the 5 mm rule: OK unless it rains 5 mm on the spray day).
 A rain rule is "nearly as good" when its dangerous share is at most 1 point above the copy's and it says
 OK on at most 5 points fewer of the events.
@@ -62,9 +71,11 @@ from .whatif import window_length
 
 HORIZONS = (3, 5, 7)                 # the app's slider: days after the spray day, from 3 to 7
 VERDICTS = ("OK", "Caution", "Avoid")
-METHODS = ("copy", "rain_total_fitted", "rain_day_20mm", "always_ok")
-RAIN_METHODS = ("rain_total_fitted", "rain_day_20mm")
+METHODS = ("copy", "rain_total_fitted", "rain_day_20mm", "rain_pat_2mm", "always_ok")
+RAIN_METHODS = ("rain_total_fitted", "rain_day_20mm", "rain_pat_2mm")
 RAIN_DAY_RULE_MM = 20.0              # the project's rule of thumb: a day with 20 mm or more
+PAT_RAIN_MM = 2.0                    # FOCUS PAT: no more than 2 mm/day ...
+PAT_DAYS = 2                         # ... on any day within two days before or after the application
 RAIN_GRID_MM = np.arange(0, 151, 1.0)
 NEARLY_DANGER = 0.01                 # "nearly as good": dangerous share at most 1 point above the copy's ...
 NEARLY_OK = 0.05                     # ... and OK on at most 5 points fewer of the events
@@ -138,7 +149,44 @@ def season_table(features_path, runs, max_days: int, batch_rows: int = BATCH_ROW
                           "spray_date": pd.Series(dtype="datetime64[ns]"), "dsa": pd.Series(dtype=int),
                           "rain_mm": pd.Series(dtype=float)})
     s.attrs["feature_rows_read"] = read
+    before, first_day = rain_before_spraying(features_path, s, PAT_DAYS, batch_rows)
+    s["rain_before_max_mm"] = before
+    s["days_before_in_table"] = (pd.DatetimeIndex(s["spray_date"]) - pd.Timedelta(days=PAT_DAYS)
+                                 >= pd.DatetimeIndex(s["run"].map(first_day))) if len(s) else np.array([], bool)
     return s, w
+
+
+def rain_before_spraying(features_path, seasons: pd.DataFrame, days: int = PAT_DAYS,
+                         batch_rows: int = BATCH_ROWS) -> tuple[np.ndarray, pd.Series]:
+    """Most rain on one of the `days` days before each spraying (0 where none of them is a rain day), in the
+    order of `seasons`, and the first date of each run in the feature table.
+
+    A second read of the feature table with three columns: the rows before a spraying belong to the
+    previous spraying (or to none), so `season_table` does not keep them.
+    """
+    import pyarrow.parquet as pq
+
+    out = np.zeros(len(seasons))
+    first_day = pd.Series(dtype="datetime64[ns]")
+    if not len(seasons):
+        return out, first_day
+    want = pd.concat([pd.DataFrame({"run": seasons["run"].astype(str).to_numpy(),
+                                    "date": pd.DatetimeIndex(seasons["spray_date"]) - pd.Timedelta(days=k),
+                                    "i": np.arange(len(seasons))}) for k in range(1, days + 1)], ignore_index=True)
+    runs = set(want["run"])
+    firsts = []
+    for b in pq.ParquetFile(features_path).iter_batches(batch_size=batch_rows, columns=["run", "date", "rain_mm"]):
+        d = b.to_pandas()
+        d = d[d["run"].astype(str).isin(runs)].assign(run=lambda x: x["run"].astype(str))
+        if not len(d):
+            continue
+        firsts.append(d.groupby("run")["date"].min())
+        hit = want.merge(d, on=["run", "date"])
+        if len(hit):
+            np.maximum.at(out, hit["i"].to_numpy(), hit["rain_mm"].to_numpy(dtype=float))
+    if firsts:
+        first_day = pd.concat(firsts).groupby(level=0).min()
+    return out, first_day
 
 
 def event_table(predictions: pd.DataFrame, seasons: pd.DataFrame, window_rows: pd.DataFrame, meta: dict | None = None,
@@ -147,7 +195,8 @@ def event_table(predictions: pd.DataFrame, seasons: pd.DataFrame, window_rows: p
 
     Returns (events, rows, counts):
       events: event (id), run, spray_date, dose, year (application year), season, in_season,
-              rain_spray_day_mm, and for every N: rows_features_N, rows_scored_N, rain_sum_N, rain_max_N,
+              rain_spray_day_mm, rain_pat_max_mm (most rain on a day from PAT_DAYS before to PAT_DAYS after
+              the spray day), and for every N: rows_features_N, rows_scored_N, rain_sum_N, rain_max_N,
               excluded_N (the first reason that fails, "" if scored) and usable_N.
       rows:   the window rows with event, dsa, rain_mm, loss_gha (PRZM) and loss_pred (copy).
       counts: how many events were found and why each was left out, per N.
@@ -167,6 +216,8 @@ def event_table(predictions: pd.DataFrame, seasons: pd.DataFrame, window_rows: p
     rows = rows.drop(columns=["run", "spray_date"])
     by_event = lambda s, fill=0.0: s.reindex(ev["event"]).fillna(fill).to_numpy()  # noqa: E731
     ev["rain_spray_day_mm"] = by_event(rows[rows["dsa"] == 0].groupby("event")["rain_mm"].max())
+    before = ev["rain_before_max_mm"].to_numpy(dtype=float) if "rain_before_max_mm" in ev else np.zeros(len(ev))
+    ev["rain_pat_max_mm"] = np.fmax(before, by_event(rows[rows["dsa"] <= PAT_DAYS].groupby("event")["rain_mm"].max()))
     counts = {"sprayings_of_scored_runs": int(len(ev)), "prediction_rows": int(len(predictions)),
               "years_scored": sorted(years), "by_horizon": {}}
     for n in horizons:
@@ -290,6 +341,11 @@ def _rain_day_rule(rain_max, wet) -> np.ndarray:
     return np.where((np.asarray(rain_max) >= RAIN_DAY_RULE_MM) | wet, "Avoid", "OK").astype(object)
 
 
+def _pat_rule(rain_pat_max, wet) -> np.ndarray:
+    """FOCUS PAT window: Avoid if a day from 2 days before to 2 days after the spray day has more than 2 mm."""
+    return np.where((np.asarray(rain_pat_max, dtype=float) > PAT_RAIN_MM) | wet, "Avoid", "OK").astype(object)
+
+
 def _always_ok(wet) -> np.ndarray:
     return np.where(wet, "Avoid", "OK").astype(object)
 
@@ -332,7 +388,8 @@ def check_spray_verdicts(predictions: pd.DataFrame, seasons: pd.DataFrame, windo
                 copy = app_verdicts(e, rows, n, pct, "loss_pred", rain_rule=rule)
                 fitted, xs, in_sample = rain_total_rule(e[f"rain_sum_{n}"], years, przm, copy, wet)
                 said = {"copy": copy, "rain_total_fitted": fitted,
-                        "rain_day_20mm": _rain_day_rule(e[f"rain_max_{n}"], wet), "always_ok": _always_ok(wet)}
+                        "rain_day_20mm": _rain_day_rule(e[f"rain_max_{n}"], wet),
+                        "rain_pat_2mm": _pat_rule(e["rain_pat_max_mm"], wet), "always_ok": _always_ok(wet)}
                 key = {"rule_5mm": "with" if rule else "without", "horizon_days": n, "limit_pct": float(pct)}
                 scores = {}
                 for kind, name, m in groups:
@@ -359,8 +416,13 @@ def check_spray_verdicts(predictions: pd.DataFrame, seasons: pd.DataFrame, windo
                     "rain_rules_as_good_or_better": [m for m in RAIN_METHODS if near[m][1]],
                     "rain_rule_nearly_as_good": any(v[0] for v in near.values()),
                 })
+    if "days_before_in_table" in ev:
+        counts["pat_rule_days_before_not_in_feature_table"] = int((~ev["days_before_in_table"].astype(bool)).sum())
     summary = {
         "window": "the spray day and the N days after it (N + 1 days), as in the app",
+        "pat_rule": ("rain_pat_2mm: Avoid if any day from 2 days before to 2 days after the spray day has more than "
+                     "2 mm (FOCUS PAT, FOCUS SWS final report 5.6.4; a scenario rule for worst-case spray timing, "
+                     "scored here as a reference only, not the app's rule)"),
         "horizons_days": [int(n) for n in horizons], "limits_pct": [float(p) for p in limits_pct],
         "events": counts, "headline": headline, "limits_of_this_check": LIMITS_OF_THIS_CHECK,
     }

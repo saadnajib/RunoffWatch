@@ -448,3 +448,5 @@ Our checker trusts a run when PRZM's own yearly pesticide balance error stays at
 The runs came without weather files and run logs, so the weather check and the log check were skipped. The run with the Henry constant of the template (0.03) for Flufenacet gives a mass error in this data too, which agrees with section 6.
 
 Command: `python -m runoffwatch labelcheck <folder>`. Results: `docs/results/labelled_runs_check.json` and `docs/results/labelled_runs_check.csv`. The raw runs are not in the repository.
+
+**Input check (added 14 Dec 2026).** `python -m runoffwatch inputcheck <folder>` reads only the input files and warns, among other things, when the Henry constant is above 1e-4, the limit up to which the course's PRZM test runs keep a correct mass balance. On these 209 runs it warned on all 15 runs not labelled plausible (including the 5 slightly elevated runs the output check trusts) and on 13 of the 194 plausible ones. It is information only; the verdicts above are unchanged. `labelcheck` shows the same warnings in a column `input_warnings`.
